@@ -1,0 +1,90 @@
+/* ---------- Design tokens (from the Figma style guide) ---------- */
+:root {
+  --black: #000000;
+  --white: #FBFBFB;
+  --red: #FF383C;
+  --green: #34C759;
+  --orange: #FF9538;
+  --gray-850: #323232;
+  --gray-700: #5F5F5F;
+  --gray-500: #9A9A9A;
+  --gray-300: #C2C2C2;
+  --gray-150: #E1E1E1;
+  --gray-50: #F5F5F5;
+  --blue-850: #0F324A;
+  --blue-600: #2986C4;
+  --blue-500: #33A7F5;
+  --blue-100: #D6EDFD;
+  --blue-50: #EBF6FE;
+  --radius: 8px;
+  --font: "Inter", system-ui, sans-serif;
+}
+
+/* ---------- Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font); color: var(--gray-850); background: var(--white); line-height: 1.5; }
+a { color: var(--blue-600); }
+:focus-visible { outline: 3px solid var(--blue-500); outline-offset: 2px; }
+.skip-link { position: absolute; left: -999px; }
+.skip-link:focus { left: 16px; top: 16px; z-index: 100; background: #fff; padding: 8px 12px; }
+
+/* ---------- Logo ---------- */
+.logo { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: inherit; text-decoration: none; }
+.logo__mark { width: 28px; height: 28px; }
+
+/* ---------- Buttons ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 12px 20px;
+       border: 1px solid transparent; border-radius: var(--radius); font: 600 15px var(--font);
+       text-decoration: none; cursor: pointer; }
+.btn--sm { padding: 8px 14px; font-size: 13px; }
+.btn--block { width: 100%; }
+.btn--primary { background: var(--blue-500); color: #fff; }
+.btn--primary:hover { background: var(--blue-600); }
+.btn--primary:disabled { background: var(--blue-100); color: var(--blue-600); cursor: not-allowed; }
+.btn--outline { background: transparent; border-color: var(--gray-300); color: var(--gray-850); }
+.btn--outline:hover { border-color: var(--blue-500); color: var(--blue-600); }
+.btn--text-light { background: transparent; color: #fff; }
+
+/* ---------- Form fields ---------- */
+.field { margin-bottom: 16px; }
+.field label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 500; }
+.field input { width: 100%; padding: 12px 14px; border: 1px solid var(--gray-150); border-radius: var(--radius);
+               font: 15px var(--font); background: #fff; }
+.field input:focus { outline: none; border-color: var(--blue-500); box-shadow: 0 0 0 3px var(--blue-100); }
+.field--error input { border-color: var(--red); }
+.field__error { margin: 6px 0 0; font-size: 13px; color: var(--red); }
+.field__help { margin: 6px 0 0; font-size: 12px; color: var(--gray-700); }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* ---------- Dark landing pages ---------- */
+.page-dark { min-height: 100vh; color: #fff; background: radial-gradient(ellipse at 30% 80%, var(--blue-850) 0%, var(--black) 60%); }
+.site-header { display: flex; justify-content: space-between; align-items: center; padding: 20px 48px; }
+.site-header--dark { border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.site-header__actions { display: flex; align-items: center; gap: 12px; }
+.hero { max-width: 640px; padding: 96px 48px; }
+.hero__title { margin: 0 0 20px; font-size: 56px; font-weight: 500; line-height: 1.05; }
+.hero__text { margin: 0 0 32px; font-size: 17px; color: var(--gray-300); }
+
+/* ---------- Auth modal card ---------- */
+.auth-backdrop { display: grid; place-items: center; min-height: calc(100vh - 69px); padding: 32px 16px; }
+.modal-card { width: 100%; max-width: 420px; padding: 32px; border-radius: 16px; background: #fff;
+              color: var(--gray-850); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4); }
+.modal-card__head { margin-bottom: 24px; text-align: center; }
+.modal-card__head h1 { margin: 12px 0 4px; font-size: 20px; font-weight: 600; }
+.modal-card__head p { margin: 0; font-size: 13px; color: var(--gray-700); }
+.modal-card__foot { margin-top: 16px; text-align: center; font-size: 13px; color: var(--gray-700); }
+
+/* ---------- Messages ---------- */
+.messages { max-width: 420px; margin: 16px auto 0; padding: 0 16px; }
+.message { margin: 0 0 8px; padding: 12px 14px; border-radius: var(--radius); font-size: 14px;
+           background: var(--blue-50); color: var(--blue-850); }
+.message--success { background: #E8F8EC; color: #1C6B30; }
+.message--error { background: #FFEBEB; color: #A1161A; }
+
+/* ---------- Phones ---------- */
+@media (max-width: 640px) {
+  .site-header { padding: 16px 20px; }
+  .hero { padding: 56px 20px; }
+  .hero__title { font-size: 36px; }
+  .field-row { grid-template-columns: 1fr; }
+}

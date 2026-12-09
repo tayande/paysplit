@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Automate your salary{% endblock %}
+{% block body_class %}page-dark{% endblock %}
+
+{% block header %}
+<header class="site-header site-header--dark">
+  {% include "partials/logo.html" %}
+  <nav class="site-header__actions" aria-label="Account">
+    <a class="btn btn--text-light btn--sm" href="/accounts/login/">Login →</a>
+    <a class="btn btn--primary btn--sm" href="/accounts/signup/">Get Started →</a>
+  </nav>
+</header>
+{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <h1 class="hero__title">We automate salary partitions that ignite financial clarity.</h1>
+  <p class="hero__text">Get a dedicated salary account, set your rules once, and PaySplit sends every naira
+    to savings, family and bills the moment your salary lands.</p>
+  <a class="btn btn--primary" href="/accounts/signup/">Get Started →</a>
+</section>
+{% endblock %}
