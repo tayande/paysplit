@@ -86,6 +86,7 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+AUTH_USER_MODEL = "accounts.User"
 
 # Payment provider (Squad sandbox)
 SQUAD_SECRET_KEY = os.environ.get("SQUAD_SECRET_KEY", "")
