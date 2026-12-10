@@ -7,6 +7,7 @@
   --green: #34C759;
   --orange: #FF9538;
 
+  --gray-900: #121212;
   --gray-850: #323232;
   --gray-700: #5F5F5F;
   --gray-500: #9A9A9A;
@@ -134,13 +135,37 @@ a { color: inherit; }
 .field__error { font-size: 13px; color: var(--red); }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
-/* ===== Dark page background ===== */
+/* ===== Dark landing background (Figma "Landing Page" frame, 1440 x 903) =====
+   Back to front:
+   1. linear gradient #000000 -> #121212 (frame fill)
+   2. radial #33A7F5 glow behind the headline (stops 100% / 74.9% / 0%)
+   3. radial #33A7F5 glow behind the laptop screen, spilling above its top edge (100% -> 0%)
+   4. Rectangle 1071: black at 40% over everything
+   Glow centres and sizes matched to the Figma prototype screenshot.
+   The layer covers only the top bar + hero (102px + 801/1440 of the width). */
 .page-dark {
+  position: relative;
   color: var(--white);
+  background: #0B0B0B;
+}
+.page-dark::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(102px + 55.625vw);
   background:
-    radial-gradient(ellipse 60% 55% at 0% 100%, rgba(41, 134, 196, .35), transparent 70%),
-    var(--black);
-  background-attachment: fixed;
+    linear-gradient(rgba(0, 0, 0, .4), rgba(0, 0, 0, .4)),
+    radial-gradient(ellipse 38% 34% at 72% 50%,
+      rgba(51, 167, 245, .45) 0%,
+      rgba(51, 167, 245, 0) 100%),
+    radial-gradient(ellipse 55% 60% at 8% 78%,
+      rgba(51, 167, 245, .55) 0%,
+      rgba(51, 167, 245, .41) 30%,
+      rgba(51, 167, 245, 0) 100%),
+    linear-gradient(180deg, #000000 0%, #121212 100%);
 }
 
 /* ===== Top bar (Figma: 102px tall, padding 21px 50px) ===== */
@@ -182,15 +207,16 @@ a { color: inherit; }
   overflow: hidden;
 }
 
+/* Figma text block: left 56px, top 170px, gap 33px */
 .hero__content {
   position: absolute;
-  z-index: 2;
-  left: 3.96%;
-  top: 21.35%;
+  z-index: 3;
+  left: 3.89%;
+  top: 21.22%;
 }
 
 .hero__title {
-  margin: 0 0 40px;
+  margin: 0 0 33px;
   font-family: var(--font-display);
   font-weight: 400;
   font-size: clamp(40px, 4.86vw, 70px);
@@ -207,6 +233,23 @@ a { color: inherit; }
   left: 5.7%;
   top: 21.4%;
   max-width: none;
+  pointer-events: none;
+}
+
+/* Figma div.circle-pink: 720 x 720 circle, left 620, top 497,
+   #121212 at 80%, layer blur 194 (CSS blur is about half of Figma's value).
+   It sits over the laptop and fades its base into the dark. */
+.hero::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  width: 50%;
+  aspect-ratio: 1;
+  left: 43.06%;
+  top: 62.05%;
+  border-radius: 50%;
+  background: rgba(18, 18, 18, .8);
+  filter: blur(6.74vw);
   pointer-events: none;
 }
 
@@ -273,9 +316,11 @@ a { color: inherit; }
 
 @media (max-width: 900px) {
   .top-bar { padding: 16px 20px; }
+  .page-dark::before { height: 100%; }
   .hero { aspect-ratio: auto; }
   .hero__content { position: static; padding: 64px 20px 96px; }
-  .hero__laptop { display: none; }
+  .hero__laptop,
+  .hero::after { display: none; }
   .info { grid-template-columns: 1fr; padding: 56px 20px 72px; gap: 32px; }
   .messages { padding: 0 20px; }
 }
