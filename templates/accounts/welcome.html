@@ -6,11 +6,11 @@
 {% block modal_close %}{% endblock %}
 
 {% block modal_content %}
+{# The rays export (803 x 588) already contains the check badge, so it is the only artwork. #}
+<img class="welcome__rays" src="{% static 'img/welcome-rays.png' %}" alt="">
+
 <div class="welcome">
-  <div class="welcome__art">
-    <img class="welcome__rays" src="{% static 'img/welcome-rays.png' %}" alt="">
-    <img class="welcome__badge" src="{% static 'img/welcome-badge.svg' %}" alt="" width="143" height="143">
-  </div>
+  <div class="welcome__art" aria-hidden="true"></div>
 
   <div class="modal__text">
     <h2 class="modal__title modal__title--dark" id="modal-title">Welcome to PaySplit, {{ user.first_name }}</h2>

@@ -383,13 +383,14 @@ a { color: inherit; }
   box-shadow: var(--shadow-xl);
   color: var(--ui-900);
 }
-.modal--wide { max-width: 803px; }
+.modal--wide { max-width: 803px; overflow: hidden; }
 
 /* Close: 44px button, radius 8, padding 10, 2px #667085 x */
 .modal__close {
   position: absolute;
   top: 16px;
   right: 16px;
+  z-index: 2;
   display: grid;
   place-items: center;
   width: 44px;
@@ -453,20 +454,22 @@ a { color: inherit; }
 .code-box--error { border-color: var(--red); }
 .code-field__hint { margin: 0; font-size: 14px; line-height: 20px; text-align: center; color: var(--ui-600); }
 
-/* ===== Welcome ===== */
-.welcome { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 32px 24px 0; }
-.welcome__art { position: relative; display: grid; place-items: center; width: 100%; min-height: 180px; }
+/* ===== Welcome =====
+   welcome-rays.png is 1606 x 1177 at 2x = 803 x 588: the full card width, with the check badge
+   already drawn in it. It sits at the card's top-left behind everything; the badge in it ends
+   about 192px down, so a 160px spacer (plus 32px top padding) keeps the title just below it. */
 .welcome__rays {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  height: 100%;
-  width: auto;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
   max-width: none;
-  transform: translate(-50%, -50%);
   pointer-events: none;
 }
-.welcome__badge { position: relative; width: 143px; height: 143px; }
+.welcome { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 32px 24px 0; }
+.welcome__art { width: 100%; height: 160px; }
 .welcome__subtitle { max-width: 511px; margin: 0 auto; }
 .welcome__steps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 100%; }
 
@@ -479,6 +482,7 @@ a { color: inherit; }
   padding: 16px;
   border: 1px solid #E4E4E4;
   border-radius: 20px;
+  background: var(--white);
 }
 .step-card__pill {
   display: inline-flex;
@@ -495,7 +499,7 @@ a { color: inherit; }
 .step-card__title { margin: 0; font-size: 18px; font-weight: 600; line-height: 20px; letter-spacing: .3px; color: #121212; }
 .step-card__text { margin: 0; font-size: 14px; line-height: 24px; color: #4F4E55; }
 
-.welcome__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 32px 24px 24px; }
+.welcome__actions { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 32px 24px 24px; }
 
 /* ===== Messages ===== */
 .messages { list-style: none; margin: 0; padding: 0 50px; }
@@ -540,4 +544,5 @@ a { color: inherit; }
   .modal__actions,
   .modal__body--padded { padding-left: 16px; padding-right: 16px; }
   .modal__body { padding: 0 16px; }
+  .welcome__art { height: 18vw; }
 }
