@@ -1,7 +1,5 @@
-<span class="logo">
-  <svg class="logo__mark" viewBox="0 0 32 32" aria-hidden="true">
-    <rect width="32" height="32" rx="9" fill="#33A7F5"/>
-    <path d="M10 22 L22 10" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
-  </svg>
+{% load static %}
+<a class="logo" href="/">
+  <img class="logo__mark" src="{% static 'img/logo-mark.svg' %}" alt="">
   <span class="logo__text">Paysplit</span>
-</span>
+</a>

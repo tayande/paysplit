@@ -1,8 +1,17 @@
+import os
+
 from django.contrib import admin
 from django.urls import path
 from django.views.generic import TemplateView
 
 urlpatterns = [
-    path("", TemplateView.as_view(template_name="landing.html"), name="landing"),
+    path(
+        "",
+        TemplateView.as_view(
+            template_name="landing.html",
+            extra_context={"support_email": os.environ.get("SUPPORT_EMAIL", "")},
+        ),
+        name="landing",
+    ),
     path("admin/", admin.site.urls),
 ]
