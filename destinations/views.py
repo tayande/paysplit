@@ -4,14 +4,13 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 
-from ledger.models import LedgerEntry
+from ledger.models import LedgerEntry, LedgerTransaction
 
 from . import services
-from .forms import WalletForm
+from .forms import MoveForm, WalletForm
 from .models import Beneficiary, Wallet
 
 ACTIVITY_PER_PAGE = 10
-ACTIVITY_FILTERS = [("all", "All"), ("in", "Money in"), ("out", "Money out")]
 
 
 def _wallet_cards(user):
@@ -23,13 +22,12 @@ def _wallet_cards(user):
     return cards
 
 
-def _wallet_activity(request):
-    """Ledger entries on the user's wallets, newest first, with the All / Money in / Money out filter and search."""
-    entries = (
-        LedgerEntry.objects.filter(account__wallet__user=request.user)
-        .select_related("transaction", "account__wallet")
-        .order_by("-transaction__created_at", "-pk")
-    )
+def _activity(request, entries, filters):
+    """
+    One page of wallet ledger entries, newest first, with the In / Out filter and search.
+    `filters` are the labels for all / in / out, e.g. Money in / Money out, or Allocated / Moved.
+    """
+    entries = entries.select_related("transaction", "account__wallet").order_by("-transaction__created_at", "-pk")
     activity_filter = request.GET.get("activity", "all")
     if activity_filter == "in":
         entries = entries.filter(amount_kobo__gt=0)
@@ -45,17 +43,41 @@ def _wallet_activity(request):
         )
 
     page = Paginator(entries, ACTIVITY_PER_PAGE).get_page(request.GET.get("page"))
-    page_range = page.paginator.get_elided_page_range(page.number, on_each_side=2, on_ends=1)
-    return {"page": page, "page_range": page_range, "activity_filter": activity_filter, "search": search}
+    return {
+        "page": page,
+        "page_range": page.paginator.get_elided_page_range(page.number, on_each_side=2, on_ends=1),
+        "activity_filter": activity_filter,
+        "activity_filters": filters,
+        "search": search,
+    }
 
 
 def _destinations_context(request, tab):
-    context = {"tab": tab, "activity_filters": ACTIVITY_FILTERS}
+    context = {"tab": tab}
     if tab == "beneficiary":
         context["beneficiaries"] = Beneficiary.objects.filter(user=request.user, archived_at__isnull=True)
     else:
         context["cards"] = _wallet_cards(request.user)
-        context.update(_wallet_activity(request))
+        entries = LedgerEntry.objects.filter(account__wallet__user=request.user)
+        context.update(_activity(request, entries, [("all", "All"), ("in", "Money in"), ("out", "Money out")]))
+    return context
+
+
+def _wallet_for(request, pk):
+    # Filtering by user means someone else's wallet id gives 404, not a peek at their wallet
+    return get_object_or_404(Wallet, pk=pk, user=request.user)
+
+
+def _wallet_detail_context(request, wallet):
+    totals = services.wallet_totals(wallet)
+    entries = LedgerEntry.objects.filter(account=wallet.ledger_account)
+    context = {
+        "wallet": wallet,
+        "totals": totals,
+        "percent": services.target_percent(wallet, totals["balance"]),
+        "can_move": request.user.is_kyc_approved,
+    }
+    context.update(_activity(request, entries, [("all", "All"), ("in", "Allocated"), ("out", "Moved")]))
     return context
 
 
@@ -71,7 +93,7 @@ def wallet_create_view(request):
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         wallet = services.create_wallet(
-            request.user, data["name"], data["category"], data["accent_color"], data["target_kobo"]
+            request.user, data["name"], data["category"], data["accent_color"], data["target_kobo"], data["description"]
         )
         if request.POST.get("action") == "create_rule":
             # Split rules are not built yet, so Create Rule saves the wallet and returns here for now
@@ -87,11 +109,71 @@ def wallet_create_view(request):
 
 @login_required
 def wallet_detail_view(request, pk):
-    # Filtering by user means someone else's wallet id gives 404, not a peek at their wallet
-    wallet = get_object_or_404(Wallet, pk=pk, user=request.user)
-    totals = services.wallet_totals(wallet)
-    return render(
-        request,
-        "destinations/wallet_detail.html",
-        {"wallet": wallet, "totals": totals, "percent": services.target_percent(wallet, totals["balance"])},
+    wallet = _wallet_for(request, pk)
+    return render(request, "destinations/wallet_detail.html", _wallet_detail_context(request, wallet))
+
+
+@login_required
+def wallet_edit_view(request, pk):
+    wallet = _wallet_for(request, pk)
+    form = WalletForm(request.POST or None, user=request.user, wallet=wallet)
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        services.update_wallet(
+            wallet, data["name"], data["category"], data["accent_color"], data["target_kobo"], data["description"]
+        )
+        messages.success(request, "Wallet updated.")
+        return redirect("destinations:wallet_detail", pk=wallet.pk)
+
+    context = _wallet_detail_context(request, wallet)
+    context["wallet_form"] = form
+    return render(request, "destinations/wallet_detail.html", context)
+
+
+@login_required
+def wallet_move_view(request, pk):
+    """
+    Move to Salary Account, in two steps (PRD FR-11):
+    1. enter the amount;  2. review source, destination, amount and fee, then confirm.
+    """
+    wallet = _wallet_for(request, pk)
+    if not request.user.is_kyc_approved:
+        messages.error(request, "Moving money unlocks after identity verification (KYC) is approved.")
+        return redirect("destinations:wallet_detail", pk=wallet.pk)
+
+    # A second click on Confirm (or a refresh) finds the move already recorded and changes nothing
+    if request.method == "POST" and request.POST.get("action") == "confirm":
+        if LedgerTransaction.objects.filter(reference=request.POST.get("reference", "")).exists():
+            messages.success(request, "Money moved to your salary account.")
+            return redirect("destinations:wallet_detail", pk=wallet.pk)
+
+    available = services.wallet_balance(wallet)
+    form = MoveForm(request.POST or None, available_kobo=available)
+    step = "amount"
+    if request.method == "POST" and form.is_valid():
+        amount_kobo = form.cleaned_data["amount"]
+        if request.POST.get("action") == "confirm" and form.cleaned_data["reference"]:
+            try:
+                services.move_to_salary(wallet, amount_kobo, form.cleaned_data["reference"])
+            except services.MoveError as error:
+                messages.error(request, str(error))
+            else:
+                messages.success(request, "Money moved to your salary account.")
+            return redirect("destinations:wallet_detail", pk=wallet.pk)
+        # Review step: fix the reference now, so confirming twice moves the money once
+        step = "review"
+        form = MoveForm(
+            {"amount": request.POST["amount"], "reference": services.new_move_reference()}, available_kobo=available
+        )
+        form.is_valid()
+
+    context = _wallet_detail_context(request, wallet)
+    context.update(
+        {
+            "move_form": form,
+            "move_step": step,
+            "available": available,
+            "balance_after": available - form.cleaned_data["amount"] if step == "review" else None,
+        }
     )
+    return render(request, "destinations/wallet_detail.html", context)

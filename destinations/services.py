@@ -3,6 +3,8 @@ Wallet and beneficiary actions.
 
 Money still only moves through the ledger: this file calls ledger.services, it never writes entries itself.
 """
+import uuid
+
 from django.db import transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
@@ -17,7 +19,7 @@ class MoveError(Exception):
     """Raised when money cannot be moved out of a wallet. Nothing is saved."""
 
 
-def create_wallet(user, name, category, accent_color, target_kobo=None):
+def create_wallet(user, name, category, accent_color, target_kobo=None, description=""):
     """Create the wallet and its own ledger account together, so neither exists without the other."""
     with transaction.atomic():
         account = LedgerAccount.objects.create(kind=LedgerAccount.WALLET, user=user, name=f"Wallet: {name}")
@@ -27,8 +29,28 @@ def create_wallet(user, name, category, accent_color, target_kobo=None):
             category=category,
             accent_color=accent_color,
             target_kobo=target_kobo,
+            description=description,
             ledger_account=account,
         )
+
+
+def update_wallet(wallet, name, category, accent_color, target_kobo, description):
+    """Edit Wallet. Only details change; money is never touched here."""
+    with transaction.atomic():
+        wallet.name = name
+        wallet.category = category
+        wallet.accent_color = accent_color
+        wallet.target_kobo = target_kobo
+        wallet.description = description
+        wallet.save()
+        wallet.ledger_account.name = f"Wallet: {name}"
+        wallet.ledger_account.save(update_fields=["name"])
+    return wallet
+
+
+def new_move_reference():
+    """A unique reference for one Move to Salary Account, e.g. MOV-3F2A9C0B1D4E5F60718A."""
+    return "MOV-" + uuid.uuid4().hex[:20].upper()
 
 
 def wallet_balance(wallet):
@@ -64,6 +86,9 @@ def move_to_salary(wallet, amount_kobo, reference):
     `reference` comes from the form, so a double-click or a refresh sends the same reference,
     and the ledger records the move only once.
     """
+    # Checked here, not only in the page, so a direct request cannot skip it (PRD FR-06)
+    if not wallet.user.is_kyc_approved:
+        raise MoveError("Complete identity verification (KYC) before moving money.")
     if type(amount_kobo) is not int or amount_kobo <= 0:
         raise MoveError("Enter an amount greater than zero.")
 

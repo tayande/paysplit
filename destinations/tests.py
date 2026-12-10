@@ -18,8 +18,10 @@ from .services import (
 )
 
 
-def make_user(email="david@example.com"):
-    return User.objects.create_user(email=email, password="Str0ng-pass-2026", first_name="David", last_name="A")
+def make_user(email="david@example.com", kyc_status=User.KYC_APPROVED):
+    return User.objects.create_user(
+        email=email, password="Str0ng-pass-2026", first_name="David", last_name="A", kyc_status=kyc_status
+    )
 
 
 class WalletServiceTests(TestCase):
@@ -82,7 +84,7 @@ class BeneficiaryTests(TestCase):
         user = make_user()
         beneficiary = Beneficiary.objects.create(
             user=user, name="Funke Adebayo", bank_code="000015", bank_name="Zenith Bank",
-            account_number="1029384857", account_name="FUNKE ADEBAYO", category="food_drinks",
+            account_number="1029384857", account_name="FUNKE ADEBAYO", category="family",
         )
         self.assertEqual(beneficiary.masked_account_number, "*****4857")
         archive_beneficiary(beneficiary)
@@ -102,7 +104,7 @@ class DestinationPageTests(TestCase):
         self.assertEqual(response.status_code, 302)
 
     def test_page_shows_only_my_wallets(self):
-        create_wallet(self.user, "Dec Trip Fund", "vacation", "green", 150000000)
+        create_wallet(self.user, "Dec Trip Fund", "travel", "green", 150000000)
         create_wallet(make_user("other@example.com"), "Not Mine", "other", "green", None)
         response = self.client.get(reverse("destinations:list"))
         self.assertContains(response, "Dec Trip Fund")
@@ -147,10 +149,68 @@ class DestinationPageTests(TestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_activity_filter_money_out(self):
-        wallet = create_wallet(self.user, "Trip", "vacation", "green", None)
+        wallet = create_wallet(self.user, "Trip", "travel", "green", None)
         transfer(get_salary_account(self.user), wallet.ledger_account, 10000, "split-in-1", "Split")
         move_to_salary(wallet, 4000, "move-out-1")
         response = self.client.get(reverse("destinations:list"), {"activity": "out"})
         self.assertContains(response, "move-out-1")
         self.assertNotContains(response, "split-in-1")
         self.assertEqual(balance_of(wallet.ledger_account), 6000)
+
+
+class WalletDetailTests(TestCase):
+    def setUp(self):
+        self.user = make_user()
+        self.client.force_login(self.user)
+        self.wallet = create_wallet(self.user, "Dec Trip Fund", "travel", "green", 250000000)
+        transfer(get_salary_account(self.user), self.wallet.ledger_account, 26100000, "split-a", "Split")
+
+    def test_detail_shows_balance_and_target(self):
+        response = self.client.get(reverse("destinations:wallet_detail", args=[self.wallet.pk]))
+        self.assertContains(response, "₦261,000")
+        self.assertContains(response, "Target: ₦2,500,000")
+        self.assertContains(response, "10%")
+
+    def test_edit_wallet_and_remove_target(self):
+        response = self.client.post(
+            reverse("destinations:wallet_edit", args=[self.wallet.pk]),
+            {"name": "December Trip", "category": "travel", "no_target": "on", "accent_color": "purple", "description": "Calabar"},
+        )
+        self.assertRedirects(response, reverse("destinations:wallet_detail", args=[self.wallet.pk]))
+        self.wallet.refresh_from_db()
+        self.assertEqual((self.wallet.name, self.wallet.target_kobo, self.wallet.accent_color), ("December Trip", None, "purple"))
+        self.assertEqual(self.wallet.ledger_account.name, "Wallet: December Trip")
+
+    def test_edit_form_starts_with_current_values(self):
+        response = self.client.get(reverse("destinations:wallet_edit", args=[self.wallet.pk]))
+        self.assertContains(response, 'value="2,500,000"')
+        self.assertContains(response, 'value="Dec Trip Fund"')
+
+    def test_move_review_then_confirm_once(self):
+        url = reverse("destinations:wallet_move", args=[self.wallet.pk])
+        review = self.client.post(url, {"amount": "1,000", "action": "review"})
+        self.assertContains(review, "Confirm Move")
+        reference = review.context["move_form"]["reference"].value()
+        confirm = {"amount": "1,000", "reference": reference, "action": "confirm"}
+        self.client.post(url, confirm)
+        self.client.post(url, confirm)  # double-click
+        self.assertEqual(wallet_balance(self.wallet), 26000000)
+        self.assertEqual(balance_of(get_salary_account(self.user)), -26000000)
+
+    def test_move_more_than_balance_is_refused(self):
+        response = self.client.post(
+            reverse("destinations:wallet_move", args=[self.wallet.pk]), {"amount": "300,000", "action": "review"}
+        )
+        self.assertContains(response, "more than the wallet")
+
+    def test_move_blocked_before_kyc(self):
+        self.user.kyc_status = User.KYC_NOT_STARTED
+        self.user.save()
+        response = self.client.post(
+            reverse("destinations:wallet_move", args=[self.wallet.pk]),
+            {"amount": "1,000", "reference": "MOV-0123456789ABCDEF0123", "action": "confirm"},
+        )
+        self.assertRedirects(response, reverse("destinations:wallet_detail", args=[self.wallet.pk]))
+        self.assertEqual(wallet_balance(self.wallet), 26100000)
+        with self.assertRaises(MoveError):
+            move_to_salary(self.wallet, 1000, "MOV-direct")  # the service refuses too, not just the page

@@ -1,9 +1,10 @@
 {% extends "app_base.html" %}
 {% load money %}
-{% comment %}Placeholder: the Figma wallet detail screen (balances, linked rule, activity, Edit and Move) is the next step.{% endcomment %}
+{% comment %}Wallet detail (Figma "Destinations-1"): balances, target, linked rule and the wallet's own activity.{% endcomment %}
 
 {% block title %}{{ wallet.name }}{% endblock %}
 {% block nav_destinations %}is-active{% endblock %}
+{% block messages %}{% endblock %}
 
 {% block content %}
 <div class="page">
@@ -17,11 +18,86 @@
       <span aria-current="page">{{ wallet.name }}</span>
     </nav>
   </div>
+
+  {% include "partials/messages.html" %}
+
   <section class="panel">
-    <div class="empty-card">
-      <h2 class="empty-card__title">{{ wallet.name }}: {{ totals.balance|naira }}</h2>
-      <p class="empty-card__text">Allocated {{ totals.allocated|naira }} · Moved back {{ totals.moved_back|naira }}</p>
+    <div class="panel__tools detail-head">
+      <div class="detail-head__title">
+        <a class="detail-head__back" href="{% url 'destinations:list' %}" aria-label="Back to Destinations">{% include "partials/icons/arrow-left.html" with size=24 %}</a>
+        <h2>{{ wallet.name }}</h2>
+      </div>
+      <div class="detail-head__actions">
+        <a class="btn-text" href="{% url 'destinations:wallet_edit' wallet.pk %}">{% include "partials/icons/edit.html" with size=16 %}Edit Wallet</a>
+        {% if can_move %}
+          <a class="btn-action" href="{% url 'destinations:wallet_move' wallet.pk %}">{% include "partials/icons/money-move.html" with size=16 %}Move</a>
+        {% else %}
+          {# PRD FR-06: moving money is blocked until KYC is approved, and the page says why #}
+          <span class="btn-action is-disabled" aria-disabled="true" aria-describedby="move-locked">{% include "partials/icons/money-move.html" with size=16 %}Move</span>
+        {% endif %}
+      </div>
     </div>
+    {% if not can_move %}
+      <p class="detail-note" id="move-locked">Moving money back to your salary account unlocks after your identity verification (KYC) is approved.</p>
+    {% endif %}
+
+    <div class="metrics">
+      <article class="metric">
+        <h3 class="metric__label">Available Balance</h3>
+        <p class="metric__value">{{ totals.balance|naira }}</p>
+        <p class="metric__hint">Available in wallet</p>
+      </article>
+      <article class="metric">
+        <h3 class="metric__label">Total Allocated</h3>
+        <p class="metric__value">{{ totals.allocated|naira }}</p>
+        <p class="metric__hint">Cumulative salary split</p>
+      </article>
+      <article class="metric">
+        <h3 class="metric__label">Total Moved back</h3>
+        <p class="metric__value">{{ totals.moved_back|naira }}</p>
+        <p class="metric__hint">Transferred to main salary</p>
+      </article>
+      <article class="metric">
+        <h3 class="metric__label">Goal Progress Target</h3>
+        {% if percent is not None %}
+          <div class="metric__goal">
+            <div class="wallet-card__goal-row">
+              <span>Target: {{ wallet.target_kobo|naira }}</span>
+              <strong>{{ percent }}%</strong>
+            </div>
+            <div class="progress" role="progressbar" aria-label="Progress towards target" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ percent }}">
+              <span class="progress__fill" style="width: {{ percent }}%"></span>
+              <span class="progress__thumb" style="--percent: {{ percent }}%"></span>
+            </div>
+          </div>
+        {% else %}
+          <p class="metric__hint metric__hint--empty">No target set. <a href="{% url 'destinations:wallet_edit' wallet.pk %}">Add a target</a></p>
+        {% endif %}
+      </article>
+    </div>
+
+    {% if wallet.description %}<p class="detail-description">{{ wallet.description }}</p>{% endif %}
+
+    <h3 class="section-title">Linked Rule</h3>
+    <div class="rule-card">
+      {# Split rules come with the split-rules feature; until then the wallet has no rule to show #}
+      <div>
+        <p class="rule-card__label">Allocation Method/Value</p>
+        <p class="rule-card__value">No rule yet</p>
+      </div>
+      <p class="rule-card__meta">Split rules are not available yet. Once they are, you can create this wallet's rule here.</p>
+    </div>
+
+    {% include "destinations/activity_table.html" with title="Wallet Transaction History" view="wallet" %}
   </section>
 </div>
+{% endblock %}
+
+{% block modal %}
+  {% if wallet_form %}{% include "destinations/wallet_form_modal.html" with form=wallet_form %}{% endif %}
+  {% if move_form %}{% include "destinations/move_modal.html" %}{% endif %}
+{% endblock %}
+
+{% block scripts %}
+  {% load static %}<script src="{% static 'js/destinations.js' %}" defer></script>
 {% endblock %}

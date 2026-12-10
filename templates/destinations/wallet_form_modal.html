@@ -1,15 +1,16 @@
 {% comment %}
-  Create New Wallet (Figma "Modal", 678px). Opened at /destinations/wallets/new/ on top of the Destinations page.
-  Save keeps the wallet; Create Rule also keeps it and will open rule creation once split rules exist.
+  Create New Wallet (Figma "Modal", 678px), also used for Edit Wallet when `wallet` is set.
+  Create: Save keeps the wallet; Create Rule also keeps it and will open rule creation once split rules exist.
+  Edit: Cancel returns to the wallet; Save Changes updates it.
 {% endcomment %}
 <div class="overlay overlay--app">
   <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="wallet-modal-title">
     <header class="sheet__header">
-      <h2 class="sheet__title" id="wallet-modal-title">Create New Wallet</h2>
-      <a class="sheet__close" href="{% url 'destinations:list' %}" aria-label="Close">{% include "partials/icon_close.html" %}</a>
+      <h2 class="sheet__title" id="wallet-modal-title">{% if wallet %}Edit Wallet{% else %}Create New Wallet{% endif %}</h2>
+      <a class="sheet__close" href="{% if wallet %}{% url 'destinations:wallet_detail' wallet.pk %}{% else %}{% url 'destinations:list' %}{% endif %}" aria-label="Close">{% include "partials/icon_close.html" %}</a>
     </header>
 
-    <form method="post" action="{% url 'destinations:wallet_create' %}" novalidate>
+    <form method="post" action="{% if wallet %}{% url 'destinations:wallet_edit' wallet.pk %}{% else %}{% url 'destinations:wallet_create' %}{% endif %}" novalidate>
       {% csrf_token %}
       {% for error in form.non_field_errors %}<p class="field__error sheet__error">{{ error }}</p>{% endfor %}
 
@@ -54,11 +55,23 @@
             <span class="select__arrow">{% include "partials/icons/arrow-down.html" with size=24 %}</span>
           </div>
         </div>
+
+        {# Not in Figma; the PRD's Wallet form has an optional description (FR-09) #}
+        <div class="field sheet__wide">
+          <label class="field__label" for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
+          <input type="text" name="description" id="{{ form.description.id_for_label }}" value="{{ form.description.value|default:'' }}" maxlength="200" placeholder="e.g For the December trip to Calabar">
+          {% for error in form.description.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+        </div>
       </div>
 
       <div class="sheet__actions">
-        <button class="sheet__btn sheet__btn--secondary" type="submit" name="action" value="save">Save</button>
-        <button class="sheet__btn sheet__btn--primary" type="submit" name="action" value="create_rule">Create Rule</button>
+        {% if wallet %}
+          <a class="sheet__btn sheet__btn--secondary" href="{% url 'destinations:wallet_detail' wallet.pk %}">Cancel</a>
+          <button class="sheet__btn sheet__btn--primary" type="submit">Save Changes</button>
+        {% else %}
+          <button class="sheet__btn sheet__btn--secondary" type="submit" name="action" value="save">Save</button>
+          <button class="sheet__btn sheet__btn--primary" type="submit" name="action" value="create_rule">Create Rule</button>
+        {% endif %}
       </div>
     </form>
   </section>
