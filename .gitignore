@@ -1,7 +1,21 @@
+# Python virtual environment
 .venv/
+
+# Secrets
 .env
+
+# Python cache
 __pycache__/
 *.pyc
+
+# Local database
 db.sqlite3
+
+# Collected static files (built on deploy)
 staticfiles/
+
+# Editor settings
 .vscode/
+
+# Windows download markers copied into WSL
+*:Zone.Identifier

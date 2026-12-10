@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Automate your salary{% endblock %}
+{% block body_class %}page-dark{% endblock %}
+
+{% block header %}
+<header class="top-bar">
+  {% include "partials/logo.html" %}
+
+  <nav class="top-bar__links" aria-label="Site">
+    <a href="#about">About PaySplit</a>
+    <a href="#blog">Blog</a>
+    <a href="#contact">Contact</a>
+  </nav>
+
+  <nav class="top-bar__actions" aria-label="Account">
+    <a class="btn btn--tall btn--ghost-light" href="/accounts/login/">
+      Login {% include "partials/icon_arrow.html" %}
+    </a>
+    <a class="btn btn--tall btn--primary" href="/accounts/signup/">
+      Get Started {% include "partials/icon_arrow.html" %}
+    </a>
+  </nav>
+</header>
+{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero__content">
+    <h1 class="hero__title">We automate salary partitions that ignite financial clarity.</h1>
+    <a class="btn btn--tall btn--primary" href="/accounts/signup/">
+      Get Started {% include "partials/icon_arrow.html" %}
+    </a>
+  </div>
+  <img class="hero__laptop"
+       src="{% static 'img/hero-laptop.png' %}"
+       alt="PaySplit dashboard on a laptop, showing the unallocated balance, split allocation, vaults and next split run">
+</section>
+
+<section class="info">
+  <div class="info__block" id="about">
+    <h2 class="info__title">About PaySplit</h2>
+    <p>PaySplit gives you a dedicated salary account. When your salary lands, it automatically splits it by your own rules: into savings wallets and out to the people you support.</p>
+    <p>Every naira is tracked in a ledger, so you always know where your money went.</p>
+  </div>
+  <div class="info__block" id="blog">
+    <h2 class="info__title">Blog</h2>
+    <p>Articles on salary planning and saving are coming soon.</p>
+  </div>
+  <div class="info__block" id="contact">
+    <h2 class="info__title">Contact</h2>
+    {% if support_email %}
+      <p>Questions? Email us at <a href="mailto:{{ support_email }}">{{ support_email }}</a>.</p>
+    {% else %}
+      <p>Support contact coming soon.</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

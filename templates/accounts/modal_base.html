@@ -1,0 +1,15 @@
+{% extends "landing.html" %}
+
+{% block body_class %}page-dark modal-open{% endblock %}
+{% block messages %}{% endblock %}
+
+{% block modal %}
+<div class="overlay">
+  <section class="modal {% block modal_class %}{% endblock %}" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    {% block modal_close %}
+      <a class="modal__close" href="{% url 'landing' %}" aria-label="Close">{% include "partials/icon_close.html" %}</a>
+    {% endblock %}
+    {% block modal_content %}{% endblock %}
+  </section>
+</div>
+{% endblock %}
