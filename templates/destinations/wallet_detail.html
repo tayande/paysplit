@@ -1,0 +1,27 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% comment %}Placeholder: the Figma wallet detail screen (balances, linked rule, activity, Edit and Move) is the next step.{% endcomment %}
+
+{% block title %}{{ wallet.name }}{% endblock %}
+{% block nav_destinations %}is-active{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page__head">
+    <h1 class="page__title">Destinations</h1>
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="{% url 'accounts:welcome' %}">Dashboard</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+      <a href="{% url 'destinations:list' %}">Destinations</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+      <span aria-current="page">{{ wallet.name }}</span>
+    </nav>
+  </div>
+  <section class="panel">
+    <div class="empty-card">
+      <h2 class="empty-card__title">{{ wallet.name }}: {{ totals.balance|naira }}</h2>
+      <p class="empty-card__text">Allocated {{ totals.allocated|naira }} · Moved back {{ totals.moved_back|naira }}</p>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,114 @@
+{% load money %}
+{% if cards %}
+  <div class="wallet-cards">
+    {% for card in cards %}
+      {% with wallet=card.wallet %}
+      <article class="wallet-card wallet-card--{{ wallet.accent_color }}">
+        <div class="wallet-card__top">
+          <div class="wallet-card__id">
+            <span class="wallet-card__tile">{% include "destinations/wallet_icon.html" with category=wallet.category %}</span>
+            <div>
+              <h2 class="wallet-card__name">{{ wallet.name }}</h2>
+              <p class="wallet-card__category">{{ wallet.get_category_display }}</p>
+            </div>
+          </div>
+          <p class="wallet-card__balance">{{ card.balance|naira }}</p>
+        </div>
+
+        <div class="wallet-card__goal">
+          {% if card.percent is not None %}
+            <div class="wallet-card__goal-row">
+              <span>Target: {{ wallet.target_kobo|naira }}</span>
+              <strong>{{ card.percent }}%</strong>
+            </div>
+            <div class="progress" role="progressbar" aria-label="Progress towards target" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ card.percent }}">
+              <span class="progress__fill" style="width: {{ card.percent }}%"></span>
+              <span class="progress__thumb" style="left: {{ card.percent }}%"></span>
+            </div>
+          {% else %}
+            <div class="wallet-card__goal-row"><span>No target set</span></div>
+          {% endif %}
+        </div>
+
+        <div class="wallet-card__foot">
+          <p class="wallet-card__date">Created:&nbsp; {{ wallet.created_at|date:"M j Y" }}</p>
+          <a class="wallet-card__link" href="{% url 'destinations:wallet_detail' wallet.pk %}">View wallet {% include "partials/icons/arrow-right.html" with size=14 %}</a>
+        </div>
+      </article>
+      {% endwith %}
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="empty-card">
+    <h2 class="empty-card__title">No wallets yet</h2>
+    <p class="empty-card__text">Create a wallet to set money aside from each salary, for example an emergency buffer or school fees.</p>
+    <a class="btn-action" href="{% url 'destinations:wallet_create' %}">{% include "partials/icons/add.html" with size=16 %}Create Wallet</a>
+  </div>
+{% endif %}
+
+<section class="table-card" aria-labelledby="activity-title">
+  <div class="table-card__tools">
+    <h2 class="table-card__title" id="activity-title">All Wallet Activity</h2>
+    <form class="table-card__filters" method="get" action="{% url 'destinations:list' %}">
+      <label class="search-box">
+        <span class="visually-hidden">Search wallet activity</span>
+        {% include "partials/icons/search.html" with size=20 %}
+        <input type="search" name="q" value="{{ search }}" placeholder="Search">
+      </label>
+      <div class="segmented" role="group" aria-label="Filter activity">
+        {% for value, label in activity_filters %}
+          <button class="segmented__item {% if activity_filter == value %}is-active{% endif %}" type="submit" name="activity" value="{{ value }}" aria-pressed="{% if activity_filter == value %}true{% else %}false{% endif %}">{{ label }}</button>
+        {% endfor %}
+      </div>
+    </form>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      {# Column widths follow the Figma table (1352px): 337 / 281 / 203 / 211 / 123 / 151 / rest #}
+      <colgroup>
+        <col style="width: 24.9%"><col style="width: 20.8%"><col style="width: 15%"><col style="width: 15.6%"><col style="width: 9.1%"><col style="width: 11.2%"><col>
+      </colgroup>
+      <thead>
+        <tr>
+          <th scope="col">Reference</th>
+          <th scope="col">Destination</th>
+          <th scope="col">Category</th>
+          <th scope="col">Date</th>
+          <th scope="col">Status</th>
+          <th scope="col">Amount</th>
+          <th scope="col"><span class="visually-hidden">Open</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in page.object_list %}
+          {% with wallet=entry.account.wallet %}
+          <tr>
+            <td>{{ entry.transaction.reference }}</td>
+            <td>
+              {% if entry.amount_kobo > 0 %}
+                <span class="row-icon row-icon--in">{% include "partials/icons/money-receive.html" with size=14 %}</span>{{ wallet.name }} Wallet
+              {% else %}
+                <span class="row-icon row-icon--out">{% include "partials/icons/money-send.html" with size=14 %}</span>Moved to Salary
+              {% endif %}
+            </td>
+            <td><span class="chip">{{ wallet.get_category_display }}</span></td>
+            <td>{{ entry.transaction.created_at|date:"M j, Y" }} | {{ entry.transaction.created_at|date:"g:iA" }}</td>
+            <td><span class="badge badge--success">Success</span></td>
+            <td class="amount {% if entry.amount_kobo > 0 %}amount--in{% else %}amount--out{% endif %}">{{ entry.amount_kobo|naira }}</td>
+            <td><a class="row-link" href="{% url 'destinations:wallet_detail' wallet.pk %}" aria-label="Open {{ wallet.name }}">{% include "partials/icons/caret-right.html" with size=20 %}</a></td>
+          </tr>
+          {% endwith %}
+        {% empty %}
+          <tr>
+            <td class="data-table__empty" colspan="7">
+              {% if search or activity_filter != "all" %}No activity matches this search.{% else %}No wallet activity yet. Money appears here once a salary is split into your wallets.{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% include "destinations/pagination.html" %}
+</section>

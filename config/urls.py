@@ -14,5 +14,6 @@ urlpatterns = [
         name="landing",
     ),
     path("accounts/", include("accounts.urls")),
+    path("destinations/", include("destinations.urls")),
     path("admin/", admin.site.urls),
 ]
