@@ -10,12 +10,13 @@ class UserAdmin(BaseUserAdmin):
     add_form = PaySplitUserCreationForm
     form = PaySplitUserChangeForm
     ordering = ("email",)
-    list_display = ("email", "first_name", "last_name", "is_staff", "email_verified_at")
+    list_display = ("email", "first_name", "last_name", "is_staff", "email_verified_at", "kyc_status")
+    list_filter = ("kyc_status", "is_staff")
     search_fields = ("email", "first_name", "last_name")
     fieldsets = (
         (None, {"fields": ("email", "password")}),
         ("Personal info", {"fields": ("first_name", "last_name", "phone_number", "country")}),
-        ("Verification", {"fields": ("email_verified_at",)}),
+        ("Verification", {"fields": ("email_verified_at", "kyc_status")}),
         ("Permissions", {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
         ("Important dates", {"fields": ("last_login", "date_joined")}),
     )

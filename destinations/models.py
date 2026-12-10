@@ -12,12 +12,15 @@ from ledger.models import LedgerAccount
 
 
 class Wallet(models.Model):
+    # The PRD's list (FR-09); Figma's "Vacation" is the PRD's "Travel"
     CATEGORY_CHOICES = [
         ("savings", "Savings"),
         ("emergency", "Emergency"),
-        ("vacation", "Vacation"),
-        ("investment", "Investment"),
+        ("rent", "Rent"),
+        ("bills", "Bills"),
         ("education", "Education"),
+        ("travel", "Travel"),
+        ("investment", "Investment"),
         ("other", "Other"),
     ]
     COLOR_CHOICES = [
@@ -30,6 +33,7 @@ class Wallet(models.Model):
     name = models.CharField(max_length=60)
     category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default="savings")
     accent_color = models.CharField(max_length=10, choices=COLOR_CHOICES, default="green")
+    description = models.CharField(max_length=200, blank=True)
     # Optional goal in whole kobo. Informational only: it never locks money in the wallet.
     target_kobo = models.BigIntegerField(null=True, blank=True)
     # The ledger account that holds this wallet's money
@@ -44,12 +48,14 @@ class Wallet(models.Model):
 
 
 class Beneficiary(models.Model):
+    # The PRD's list (FR-12)
     CATEGORY_CHOICES = [
         ("family", "Family"),
+        ("personal", "Personal"),
         ("rent", "Rent"),
+        ("utilities", "Utilities"),
+        ("education", "Education"),
         ("bills", "Bills"),
-        ("food_drinks", "Food & Drinks"),
-        ("charity", "Charity"),
         ("other", "Other"),
     ]
 
