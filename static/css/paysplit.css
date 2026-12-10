@@ -725,6 +725,8 @@ a { color: inherit; }
 .progress__thumb {
   position: absolute;
   top: 50%;
+  /* Sits at the end of the fill, but never hangs outside the bar at 0% or 100% */
+  left: clamp(20px, var(--percent), calc(100% - 20px));
   width: 40px;
   height: 40px;
   border: 1px solid #121212;

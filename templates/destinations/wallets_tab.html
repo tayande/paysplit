@@ -23,7 +23,7 @@
             </div>
             <div class="progress" role="progressbar" aria-label="Progress towards target" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ card.percent }}">
               <span class="progress__fill" style="width: {{ card.percent }}%"></span>
-              <span class="progress__thumb" style="left: {{ card.percent }}%"></span>
+              <span class="progress__thumb" style="--percent: {{ card.percent }}%"></span>
             </div>
           {% else %}
             <div class="wallet-card__goal-row"><span>No target set</span></div>
