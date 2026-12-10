@@ -1,18 +1,20 @@
+from datetime import timedelta
+
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
+from django.utils import timezone
 
 
 class UserManager(BaseUserManager):
-    """Creates users who log in with their email address instead of a username."""
-
-    use_in_migrations = True
+    """Creates users identified by email instead of username."""
 
     def _create_user(self, email, password, **extra_fields):
         if not email:
             raise ValueError("An email address is required.")
         email = self.normalize_email(email).lower()
         user = self.model(email=email, **extra_fields)
-        user.set_password(password)  # stores a salted hash, never the plain password
+        user.set_password(password)
         user.save(using=self._db)
         return user
 
@@ -32,13 +34,11 @@ class UserManager(BaseUserManager):
 
 
 class User(AbstractUser):
-    """A PaySplit user. Logs in with email; KYC status lives in the kyc app."""
-
     username = None
     email = models.EmailField("email address", unique=True)
     email_verified_at = models.DateTimeField(null=True, blank=True)
     phone_number = models.CharField(max_length=20, blank=True)
-    country = models.CharField(max_length=2, blank=True)  # ISO code, e.g. "NG"
+    country = models.CharField(max_length=2, blank=True)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["first_name", "last_name"]
@@ -51,3 +51,35 @@ class User(AbstractUser):
 
     def __str__(self):
         return self.email
+
+
+class EmailVerificationCode(models.Model):
+    """A 6-digit email code. Only its hash is stored; it expires, is single use and allows limited attempts."""
+
+    LIFETIME = timedelta(minutes=15)
+    MAX_ATTEMPTS = 5
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="verification_codes",
+    )
+    code_hash = models.CharField(max_length=128)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    @property
+    def is_usable(self):
+        return (
+            self.used_at is None
+            and self.attempts < self.MAX_ATTEMPTS
+            and timezone.now() < self.expires_at
+        )
+
+    def __str__(self):
+        return f"Code for {self.user} at {self.created_at:%Y-%m-%d %H:%M}"

@@ -1,0 +1,34 @@
+{% extends "accounts/modal_base.html" %}
+{% load static %}
+
+{% block title %}Verify your email{% endblock %}
+
+{% block modal_content %}
+<header class="modal__header">
+  <img class="modal__icon" src="{% static 'img/logo-mark-dark.svg' %}" alt="" width="48" height="48">
+  <div class="modal__text">
+    <h2 class="modal__title" id="modal-title">Please check your email</h2>
+    <p class="modal__subtitle">We've sent a code to {{ email }}</p>
+  </div>
+</header>
+
+<form class="modal__body modal__body--padded" method="post" novalidate>
+  {% csrf_token %}
+  {% include "partials/messages.html" with extra_class="messages--modal" %}
+  <div class="code-field">
+    <div class="code-field__boxes" role="group" aria-label="6-digit verification code">
+      {% for i in "123456" %}
+        <input class="code-box{% if error %} code-box--error{% endif %}" type="text" name="digit"
+               inputmode="numeric" pattern="[0-9]*" maxlength="1" required
+               autocomplete="{% if forloop.first %}one-time-code{% else %}off{% endif %}"
+               aria-label="Digit {{ i }} of 6" data-code-digit>
+      {% endfor %}
+    </div>
+    {% if error %}<p class="form-error form-error--center" role="alert">{{ error }}</p>{% endif %}
+    <p class="code-field__hint">Didn't get a code? <button class="link-button" type="submit" form="resend-form">Click to resend</button>.</p>
+  </div>
+  <button class="btn btn--modal btn--primary btn--block" type="submit">Verify email</button>
+</form>
+
+<form id="resend-form" method="post" action="{% url 'accounts:resend_code' %}" hidden>{% csrf_token %}</form>
+{% endblock %}

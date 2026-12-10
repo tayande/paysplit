@@ -1,0 +1,24 @@
+{% extends "accounts/modal_base.html" %}
+
+{% block title %}Create an account{% endblock %}
+
+{% block modal_content %}
+{% include "partials/modal_header.html" with title="Create an account" subtitle="Enter your email to create account" %}
+<form method="post" novalidate>
+  {% csrf_token %}
+  <div class="modal__body">
+    {% include "partials/messages.html" with extra_class="messages--modal" %}
+    <div class="field-row">
+      {% include "partials/field.html" with field=form.first_name %}
+      {% include "partials/field.html" with field=form.last_name %}
+    </div>
+    {% include "partials/field.html" with field=form.email %}
+    {% include "partials/password_field.html" with field=form.password1 %}
+    {% include "partials/password_field.html" with field=form.password2 %}
+  </div>
+  <div class="modal__actions">
+    <button class="btn btn--modal btn--primary btn--block" type="submit">Confirm</button>
+    <p class="modal__switch">Already have an account? <a href="{% url 'accounts:login' %}">Sign in</a></p>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "accounts/modal_base.html" %}
+{% load static %}
+
+{% block title %}Welcome{% endblock %}
+{% block modal_class %}modal--wide{% endblock %}
+{% block modal_close %}{% endblock %}
+
+{% block modal_content %}
+<div class="welcome">
+  <div class="welcome__art">
+    <img class="welcome__rays" src="{% static 'img/welcome-rays.png' %}" alt="">
+    <img class="welcome__badge" src="{% static 'img/welcome-badge.svg' %}" alt="" width="143" height="143">
+  </div>
+
+  <div class="modal__text">
+    <h2 class="modal__title modal__title--dark" id="modal-title">Welcome to PaySplit, {{ user.first_name }}</h2>
+    <p class="modal__subtitle welcome__subtitle">Your account and security credentials are confirmed. Let's personalise your profile and set up your salary partitions in under 3 minutes.</p>
+  </div>
+
+  <div class="welcome__steps">
+    <article class="step-card">
+      <span class="step-card__pill">&#9733; Step 1</span>
+      <h3 class="step-card__title">Profile &amp; Identity Verification</h3>
+      <p class="step-card__text">Biometric liveness</p>
+    </article>
+    <article class="step-card">
+      <span class="step-card__pill">&#9733; Step 2</span>
+      <h3 class="step-card__title">Setup Checklist</h3>
+      <p class="step-card__text">Income, vaults &amp; rules</p>
+    </article>
+  </div>
+</div>
+
+<div class="welcome__actions">
+  <a class="btn btn--modal btn--secondary" href="{% url 'landing' %}">Go to Dashboard</a>
+  <a class="btn btn--modal btn--primary" href="{% url 'landing' %}">Continue to KYC</a>
+</div>
+{% endblock %}

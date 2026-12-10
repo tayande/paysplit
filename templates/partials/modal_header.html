@@ -1,0 +1,8 @@
+{% load static %}
+<header class="modal__header">
+  <img class="modal__icon" src="{% static 'img/logo-mark-dark.svg' %}" alt="" width="48" height="48">
+  <div class="modal__text">
+    <h2 class="modal__title" id="modal-title">{{ title }}</h2>
+    {% if subtitle %}<p class="modal__subtitle">{{ subtitle }}</p>{% endif %}
+  </div>
+</header>

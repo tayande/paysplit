@@ -21,11 +21,22 @@
   --blue-100: #D6EDFD;
   --blue-50: #EBF6FE;
 
+  /* Modal UI greys (Figma "Gray / …" in the auth modals) */
+  --ui-900: #101828;
+  --ui-700: #344054;
+  --ui-600: #475467;
+  --ui-500: #667085;
+  --ui-300: #D0D5DD;
+  --ui-200: #E4E7EC;
+  --shadow-xs: 0 1px 2px rgba(16, 24, 40, .05);
+  --shadow-xl: 0 8px 8px -4px rgba(16, 24, 40, .04), 0 20px 24px -4px rgba(16, 24, 40, .10);
+
   --radius: 8px;
   --radius-lg: 12px;
 
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Arimo", "Arial", sans-serif;
+  --font-code: "DM Sans", "Inter", sans-serif;
 }
 
 /* ===== Base ===== */
@@ -98,11 +109,24 @@ a { color: inherit; }
   font-weight: 400;
   line-height: 1.3;
 }
+/* Figma modal buttons: 60px, radius 12, padding 10/18, Inter Medium 16/24, Shadow/xs */
+.btn--modal {
+  min-height: 60px;
+  padding: 10px 18px;
+  border-radius: var(--radius-lg);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  box-shadow: var(--shadow-xs);
+}
 .btn--sm { padding: 6px 12px; font-size: 13px; }
 .btn--block { display: flex; width: 100%; }
 
 .btn--primary { background: var(--blue-500); color: var(--white); }
 .btn--primary:hover { background: var(--blue-600); }
+
+.btn--secondary { background: var(--white); border-color: var(--ui-300); color: var(--ui-700); }
+.btn--secondary:hover { background: #F9FAFB; }
 
 .btn--outline { background: transparent; border-color: var(--blue-500); color: var(--blue-500); }
 .btn--outline:hover { background: var(--blue-50); }
@@ -111,38 +135,123 @@ a { color: inherit; }
 .btn--ghost-light:hover { color: var(--white); text-decoration: underline; }
 
 .btn:focus-visible,
-.top-bar__links a:focus-visible {
+.top-bar__links a:focus-visible,
+.modal a:focus-visible,
+.modal button:focus-visible {
   outline: 2px solid var(--blue-500);
   outline-offset: 2px;
 }
 
-/* ===== Forms ===== */
-.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
-.field label { font-size: 14px; font-weight: 500; color: var(--gray-850); }
-.field input,
-.field select {
-  height: 48px;
-  padding: 0 14px;
-  border: 1px solid var(--gray-150);
-  border-radius: var(--radius);
-  font-family: var(--font);
-  font-size: 15px;
-  color: var(--gray-850);
+/* ===== Form fields (Figma: label 14/20 #344054, box 60px radius 12) ===== */
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field__label { font-size: 14px; font-weight: 500; line-height: 20px; color: var(--ui-700); }
+.field input:not([type="checkbox"]) {
+  width: 100%;
+  height: 60px;
+  padding: 10px 14px;
+  border: 1px solid var(--ui-300);
+  border-radius: var(--radius-lg);
   background: var(--white);
+  box-shadow: var(--shadow-xs);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--ui-900);
 }
-.field input:focus,
-.field select:focus { outline: none; border-color: var(--blue-500); box-shadow: 0 0 0 3px var(--blue-100); }
-.field__error { font-size: 13px; color: var(--red); }
-.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.field input::placeholder { color: var(--ui-500); }
+.field input:not([type="checkbox"]):focus {
+  outline: none;
+  border-color: var(--blue-500);
+  box-shadow: var(--shadow-xs), 0 0 0 4px var(--blue-100);
+}
+.field input[aria-invalid="true"] { border-color: var(--red); }
+.field__error { margin: 0; font-size: 14px; line-height: 20px; color: var(--red); }
 
-/* ===== Dark landing background (Figma "Landing Page" frame, 1440 x 903) =====
-   Back to front:
-   1. linear gradient #000000 -> #121212 (frame fill)
-   2. radial #33A7F5 glow behind the headline (stops 100% / 74.9% / 0%)
-   3. radial #33A7F5 glow behind the laptop screen, spilling above its top edge (100% -> 0%)
-   4. Rectangle 1071: black at 40% over everything
-   Glow centres and sizes matched to the Figma prototype screenshot.
-   The layer covers only the top bar + hero (102px + 801/1440 of the width). */
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.field-stack { display: flex; flex-direction: column; gap: 16px; }
+
+/* Password box with the eye button: text, 8px gap, 24px icon, 14px padding */
+.input-wrap { position: relative; }
+.input-wrap input:not([type="checkbox"]) { padding-right: 46px; }
+.input-wrap__toggle {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-500);
+  cursor: pointer;
+}
+.icon-eye__slash { display: none; }
+.input-wrap__toggle[aria-pressed="true"] .icon-eye__slash { display: inline; }
+
+/* Checkbox (Figma: 16px, radius 4, 1px #D0D5DD, 8px to its text) */
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ui-700);
+  cursor: pointer;
+}
+.checkbox input {
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--ui-300);
+  border-radius: 4px;
+  background: var(--white);
+  cursor: pointer;
+}
+.checkbox input:checked { background: var(--blue-500); border-color: var(--blue-500); }
+.checkbox input:checked::after {
+  content: "";
+  width: 8px;
+  height: 4px;
+  border: 2px solid var(--white);
+  border-top: 0;
+  border-right: 0;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.checkbox input:focus-visible { outline: 2px solid var(--blue-500); outline-offset: 2px; }
+
+.form-row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.link-strong { font-size: 14px; font-weight: 500; line-height: 20px; color: var(--blue-500); text-decoration: none; }
+.link-strong:hover { text-decoration: underline; }
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.form-error {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: #FFECEC;
+  color: #B42318;
+  font-size: 14px;
+  line-height: 20px;
+}
+.form-error--center { text-align: center; }
+
+/* ===== Dark landing background (Figma "Landing Page" frame, 1440 x 903) ===== */
 .page-dark {
   position: relative;
   color: var(--white);
@@ -179,11 +288,7 @@ a { color: inherit; }
 }
 .top-bar .logo { justify-self: start; }
 
-.top-bar__links {
-  display: flex;
-  align-items: center;
-  gap: 42px;
-}
+.top-bar__links { display: flex; align-items: center; gap: 42px; }
 .top-bar__links a {
   font-size: 16px;
   font-weight: 400;
@@ -193,27 +298,13 @@ a { color: inherit; }
 }
 .top-bar__links a:hover { color: var(--white); text-decoration: underline; }
 
-.top-bar__actions {
-  justify-self: end;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
+.top-bar__actions { justify-self: end; display: flex; align-items: center; gap: 16px; }
 
 /* ===== Hero (Figma "Header" frame: 1440 x 801) ===== */
-.hero {
-  position: relative;
-  aspect-ratio: 1440 / 801;
-  overflow: hidden;
-}
+.hero { position: relative; aspect-ratio: 1440 / 801; overflow: hidden; }
 
 /* Figma text block: left 56px, top 170px, gap 33px */
-.hero__content {
-  position: absolute;
-  z-index: 3;
-  left: 3.89%;
-  top: 21.22%;
-}
+.hero__content { position: absolute; z-index: 3; left: 3.89%; top: 21.22%; }
 
 .hero__title {
   margin: 0 0 33px;
@@ -236,9 +327,7 @@ a { color: inherit; }
   pointer-events: none;
 }
 
-/* Figma div.circle-pink: 720 x 720 circle, left 620, top 497,
-   #121212 at 80%, layer blur 194 (CSS blur is about half of Figma's value).
-   It sits over the laptop and fades its base into the dark. */
+/* Figma div.circle-pink: 720px circle, #121212 at 80%, layer blur 194 */
 .hero::after {
   content: "";
   position: absolute;
@@ -263,40 +352,154 @@ a { color: inherit; }
   color: var(--gray-300);
 }
 .info__block { scroll-margin-top: 24px; }
-.info__title {
-  margin: 0 0 12px;
-  font-size: 20px;
-  font-weight: 500;
-  color: var(--white);
-}
+.info__title { margin: 0 0 12px; font-size: 20px; font-weight: 500; color: var(--white); }
 .info p { margin: 0 0 10px; font-size: 15px; line-height: 1.6; }
 .info a { color: var(--blue-500); }
 
-/* ===== Auth modal cards (sign-up, login, verify) ===== */
-.auth-backdrop {
+/* ===== Modals over the landing page ===== */
+.modal-open { overflow: hidden; }
+
+/* Backdrop: not in Figma's properties; blur and tint matched by eye */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: calc(100vh - 102px);
-  padding: 32px 16px;
+  padding: 24px 16px;
+  overflow-y: auto;
+  background: rgba(12, 17, 29, .45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
-.modal-card {
+
+/* Figma: 540px wide (Welcome 803px), radius 20, white, Shadow/xl */
+.modal {
+  position: relative;
   width: 100%;
-  max-width: 420px;
-  padding: 32px;
-  border-radius: 16px;
+  max-width: 540px;
+  margin: auto;
+  border-radius: 20px;
   background: var(--white);
-  color: var(--gray-850);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, .35);
+  box-shadow: var(--shadow-xl);
+  color: var(--ui-900);
 }
-.modal-card__head { margin-bottom: 24px; }
-.modal-card__head h1 { margin: 0 0 6px; font-size: 24px; font-weight: 600; color: var(--black); }
-.modal-card__head p { margin: 0; font-size: 14px; color: var(--gray-700); }
-.modal-card__foot { margin-top: 20px; font-size: 14px; text-align: center; color: var(--gray-700); }
-.modal-card__foot a { color: var(--blue-500); text-decoration: none; }
+.modal--wide { max-width: 803px; }
+
+/* Close: 44px button, radius 8, padding 10, 2px #667085 x */
+.modal__close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 8px;
+  color: var(--ui-500);
+}
+.modal__close:hover { background: #F2F4F7; }
+
+/* Header: padding 24 (top, sides), gap 16, then a 20px spacer */
+.modal__header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 24px 0;
+  margin-bottom: 20px;
+}
+.modal__icon { width: 48px; height: 48px; }
+.modal__text { display: flex; flex-direction: column; gap: 4px; text-align: center; }
+.modal__title { margin: 0; font-size: 24px; font-weight: 500; line-height: 28px; color: var(--black); }
+.modal__title--dark { color: var(--ui-900); }
+.modal__subtitle { margin: 0; font-size: 14px; font-weight: 400; line-height: 20px; color: var(--ui-600); }
+
+/* Body: padding 0 24, gap 20 (Verify: padding 24) */
+.modal__body { display: flex; flex-direction: column; gap: 20px; padding: 0 24px; }
+.modal__body--padded { padding: 24px; }
+
+/* Actions: 32px, divider, 24px, then button + switch line (gap 12, padding 0 24 24) */
+.modal__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 32px;
+  padding: 24px;
+  border-top: 1px solid var(--ui-200);
+}
+.modal__switch { margin: 0; font-size: 16px; line-height: 1.5; text-align: center; color: var(--ui-600); }
+.modal__switch a { font-weight: 600; color: var(--blue-500); }
+
+/* ===== Verify: six code boxes ===== */
+.code-field { display: flex; flex-direction: column; gap: 12px; }
+.code-field__boxes { display: flex; gap: 10px; padding: 0 42px; }
+.code-box {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 60px;
+  padding: 12px;
+  border: 1px solid #DDE3E8;
+  border-radius: 10px;
+  background: var(--white);
+  font-family: var(--font-code);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 24px;
+  color: #102D40;
+  text-align: center;
+}
+.code-box:focus { outline: none; border-color: var(--blue-500); }
+.code-box--error { border-color: var(--red); }
+.code-field__hint { margin: 0; font-size: 14px; line-height: 20px; text-align: center; color: var(--ui-600); }
+
+/* ===== Welcome ===== */
+.welcome { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 32px 24px 0; }
+.welcome__art { position: relative; display: grid; place-items: center; width: 100%; min-height: 180px; }
+.welcome__rays {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: 100%;
+  width: auto;
+  max-width: none;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.welcome__badge { position: relative; width: 143px; height: 143px; }
+.welcome__subtitle { max-width: 511px; margin: 0 auto; }
+.welcome__steps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 100%; }
+
+.step-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 128px;
+  padding: 16px;
+  border: 1px solid #E4E4E4;
+  border-radius: 20px;
+}
+.step-card__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px;
+  border-radius: 50px;
+  background: #F0F1F5;
+  font-size: 12px;
+  line-height: 24px;
+  letter-spacing: .3px;
+  color: #9A9BA0;
+}
+.step-card__title { margin: 0; font-size: 18px; font-weight: 600; line-height: 20px; letter-spacing: .3px; color: #121212; }
+.step-card__text { margin: 0; font-size: 14px; line-height: 24px; color: #4F4E55; }
+
+.welcome__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 32px 24px 24px; }
 
 /* ===== Messages ===== */
 .messages { list-style: none; margin: 0; padding: 0 50px; }
+.messages--modal { padding: 0; }
 .message {
   margin: 12px 0;
   padding: 12px 16px;
@@ -305,7 +508,8 @@ a { color: inherit; }
   background: var(--blue-50);
   color: var(--blue-850);
 }
-.message--error { background: #FFECEC; color: var(--red); }
+.messages--modal .message { margin: 0; }
+.message--error { background: #FFECEC; color: #B42318; }
 .message--success { background: #E9F9EE; color: #1E7B3A; }
 
 /* ===== Tablet ===== */
@@ -323,11 +527,17 @@ a { color: inherit; }
   .hero::after { display: none; }
   .info { grid-template-columns: 1fr; padding: 56px 20px 72px; gap: 32px; }
   .messages { padding: 0 20px; }
+  .welcome__steps,
+  .welcome__actions { grid-template-columns: 1fr; }
 }
 
 /* ===== Phone ===== */
 @media (max-width: 640px) {
   .top-bar__actions .btn--ghost-light { display: none; }
   .field-row { grid-template-columns: 1fr; }
-  .modal-card { padding: 24px; }
+  .code-field__boxes { padding: 0; gap: 8px; }
+  .modal__header,
+  .modal__actions,
+  .modal__body--padded { padding-left: 16px; padding-right: 16px; }
+  .modal__body { padding: 0 16px; }
 }
