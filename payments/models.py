@@ -19,7 +19,7 @@ class SalaryAccount(models.Model):
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="salary_account")
     provider = models.CharField(max_length=30)
-    # Our reference for the account at the provider; saved before the request so a retry reuses it
+    # Our reference for the current attempt at the provider; saved before the request is sent
     reference = models.CharField(max_length=100, unique=True)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=PENDING)
     bank_name = models.CharField(max_length=100, blank=True)

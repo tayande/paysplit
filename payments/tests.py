@@ -77,11 +77,20 @@ class FakeSalaryProvider(PaymentProvider):
     name = "fake"
     fail_create = False
     credits = []
+    active_references = set()  # accounts that exist at the 'provider'
+    create_calls = []
 
     def create_collection_account(self, reference, email, name, id_type, id_number):
+        FakeSalaryProvider.create_calls.append(reference)
         if FakeSalaryProvider.fail_create:
             raise ProviderError("gateway_unavailable")
+        FakeSalaryProvider.active_references.add(reference)
         return CollectionAccount("Wema bank", "035", "4004277846", name)
+
+    def get_collection_account(self, reference):
+        if reference in FakeSalaryProvider.active_references:
+            return CollectionAccount("Wema bank", "035", "4004277846", "Ada Obi")
+        return None
 
     def list_credits(self, reference):
         return list(FakeSalaryProvider.credits)
@@ -108,6 +117,8 @@ class SalaryAccountTests(TestCase):
     def setUp(self):
         FakeSalaryProvider.fail_create = False
         FakeSalaryProvider.credits = []
+        FakeSalaryProvider.active_references = set()
+        FakeSalaryProvider.create_calls = []
         self.user = make_user()
         self.provider = FakeSalaryProvider()
 
@@ -115,14 +126,25 @@ class SalaryAccountTests(TestCase):
         account = services.open_salary_account(self.user, self.provider, "bvn", "22222222222")
         self.assertEqual((account.status, account.bank_name, account.account_number), ("active", "Wema bank", "4004277846"))
 
-    def test_failure_then_retry_reuses_the_reference(self):
+    def test_retry_after_a_refusal_is_a_new_attempt(self):
         FakeSalaryProvider.fail_create = True
         first = services.open_salary_account(self.user, self.provider, "bvn", "22222222222")
+        first_reference = first.reference
         self.assertEqual(first.status, "failed")
         FakeSalaryProvider.fail_create = False
         second = services.open_salary_account(self.user, self.provider, "bvn", "22222222222")
-        self.assertEqual((second.status, second.reference), ("active", first.reference))
+        # A new reference, so the provider really tries again instead of replaying the stored refusal
+        self.assertEqual(second.status, "active")
+        self.assertNotEqual(second.reference, first_reference)
         self.assertEqual(SalaryAccount.objects.count(), 1)
+
+    def test_retry_keeps_an_earlier_attempt_that_actually_worked(self):
+        # Our side saw an error (e.g. a timeout) but the provider did open the account
+        account = SalaryAccount.objects.create(user=self.user, provider="fake", reference="paysplit-earlier", status="failed")
+        FakeSalaryProvider.active_references = {"paysplit-earlier"}
+        account = services.open_salary_account(self.user, self.provider, "bvn", "22222222222")
+        self.assertEqual((account.status, account.reference), ("active", "paysplit-earlier"))
+        self.assertEqual(FakeSalaryProvider.create_calls, [])  # no second account requested
 
     def test_credit_is_recorded_once_with_balanced_ledger(self):
         account = services.open_salary_account(self.user, self.provider, "bvn", "22222222222")
@@ -234,12 +256,26 @@ class HePaidSalaryAdapterTests(TestCase):
     @mock.patch("payments.hepaid.requests.request")
     def test_create_account_sends_identity_and_idempotency_key(self, request):
         request.return_value = fake_response(200, {"success": True, "data": {
-            "accountName": "Ada Obi", "accounts": [{"bankCode": "035", "bankName": "Wema bank", "accountNumber": "4004277846", "accountName": "Ada"}]}})
+            "status": "Active", "accountName": "Ada Obi", "accounts": [{"bankCode": "035", "bankName": "Wema bank", "accountNumber": "4004277846", "accountName": "Ada"}]}})
         account = HePaidProvider().create_collection_account("paysplit-abc", "ada@example.com", "Ada Obi", "nin", "70123456789")
         self.assertEqual((account.account_number, account.account_name), ("4004277846", "Ada Obi"))
         kwargs = request.call_args.kwargs
         self.assertEqual(kwargs["headers"]["Idempotency-Key"], "paysplit-abc")
         self.assertEqual(kwargs["json"]["identity"], {"type": "Nin", "number": "70123456789"})
+
+    @mock.patch("payments.hepaid.requests.request")
+    def test_create_account_answered_but_failed(self, request):
+        request.return_value = fake_response(200, {"success": True, "data": {"status": "Failed", "failureReason": "gateway refused", "accounts": []}})
+        with self.assertRaises(ProviderError):
+            HePaidProvider().create_collection_account("ref", "a@b.c", "A", "bvn", "22222222222")
+
+    @mock.patch("payments.hepaid.requests.request")
+    def test_get_account(self, request):
+        request.return_value = fake_response(200, {"success": True, "data": {
+            "status": "Active", "accountName": "Ada Obi", "accounts": [{"bankCode": "035", "bankName": "Wema bank", "accountNumber": "4004277846"}]}})
+        self.assertEqual(HePaidProvider().get_collection_account("ref").account_number, "4004277846")
+        request.return_value = fake_response(404, {"success": False, "error": {"code": "not_found"}})
+        self.assertIsNone(HePaidProvider().get_collection_account("ref"))
 
     @mock.patch("payments.hepaid.requests.request")
     def test_create_account_refused(self, request):

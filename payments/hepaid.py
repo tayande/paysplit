@@ -93,20 +93,38 @@ class HePaidProvider(PaymentProvider):
             "accountName": name,
             "identity": {"type": "Bvn" if id_type == "bvn" else "Nin", "number": id_number},
         }
-        # The reference doubles as the idempotency key: retrying can never open a second account
+        # The reference doubles as the idempotency key: repeating this request can never open a second
+        # account. HePaid replays the stored answer for a repeated key, so each new attempt needs a new reference.
         status, payload = self._request("POST", "/virtual-accounts", body=body, idempotency_key=reference)
+        account = self._collection_account(payload) if status in (200, 201) else None
+        if account is not None:
+            return account
         data = payload.get("data") or {}
-        if status in (200, 201) and payload.get("success") and data.get("accounts"):
-            first = data["accounts"][0]
-            return CollectionAccount(
-                bank_name=first["bankName"],
-                bank_code=first["bankCode"],
-                account_number=first["accountNumber"],
-                # HePaid's sandbox can shorten the per-bank name, so the full account name is preferred
-                account_name=data.get("accountName") or first.get("accountName", ""),
-            )
         message = (payload.get("error") or {}).get("message") or data.get("failureReason") or "unknown error"
         raise ProviderError(f"The salary account could not be created ({message}).")
+
+    def get_collection_account(self, reference):
+        status, payload = self._request("GET", f"/virtual-accounts/{reference}")
+        if status == 404:
+            return None
+        if status != 200:
+            raise ProviderError("The salary account could not be checked right now.")
+        return self._collection_account(payload)
+
+    @staticmethod
+    def _collection_account(payload):
+        """The account details from a HePaid answer, or None unless the account is Active."""
+        data = payload.get("data") or {}
+        if not payload.get("success") or data.get("status") != "Active" or not data.get("accounts"):
+            return None
+        first = data["accounts"][0]
+        return CollectionAccount(
+            bank_name=first["bankName"],
+            bank_code=first["bankCode"],
+            account_number=first["accountNumber"],
+            # HePaid's sandbox can shorten the per-bank name, so the full account name is preferred
+            account_name=data.get("accountName") or first.get("accountName", ""),
+        )
 
     def list_credits(self, reference):
         credits, page = [], 1

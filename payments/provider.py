@@ -69,6 +69,10 @@ class PaymentProvider:
         """Open (or, for the same reference, return) a dedicated account. Returns CollectionAccount."""
         raise NotImplementedError
 
+    def get_collection_account(self, reference):
+        """The account with this reference if it is active, else None (failed, closed or never created)."""
+        raise NotImplementedError
+
     def list_credits(self, reference):
         """Every confirmed payment into the account with this reference, as a list of Credit."""
         raise NotImplementedError

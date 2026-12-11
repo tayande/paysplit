@@ -17,21 +17,34 @@ from .provider import ProviderError
 logger = logging.getLogger(__name__)
 
 
+def _new_reference():
+    return f"paysplit-{uuid.uuid4().hex[:20]}"
+
+
 def open_salary_account(user, provider, id_type, id_number):
     """
     Called once KYC is approved, while the BVN/NIN is still in the session (it is never stored).
-    The reference is saved first, so a retry asks the provider for the same account, never a second one.
     Returns the SalaryAccount, Active or Failed.
+
+    Each attempt has its own reference, saved before the request. On a retry we first ask the provider
+    whether the previous attempt actually worked (e.g. our side timed out); only if it did not do we start
+    a new attempt with a new reference, so the provider really tries again instead of replaying a refusal.
     """
-    account, _ = SalaryAccount.objects.get_or_create(
-        user=user, defaults={"provider": provider.name, "reference": f"paysplit-{uuid.uuid4().hex[:20]}"}
+    account, created = SalaryAccount.objects.get_or_create(
+        user=user, defaults={"provider": provider.name, "reference": _new_reference()}
     )
     if account.status == SalaryAccount.ACTIVE:
         return account
+
     try:
-        details = provider.create_collection_account(
-            account.reference, user.email, user.get_full_name() or user.email, id_type, id_number
-        )
+        details = None if created else provider.get_collection_account(account.reference)
+        if details is None:
+            if not created:
+                account.reference = _new_reference()
+                account.save(update_fields=["reference", "updated_at"])
+            details = provider.create_collection_account(
+                account.reference, user.email, user.get_full_name() or user.email, id_type, id_number
+            )
     except ProviderError as error:
         account.status = SalaryAccount.FAILED
         account.failure_reason = str(error)[:200]
