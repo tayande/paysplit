@@ -89,6 +89,7 @@ def hepaid_webhook_view(request):
     HePaid tells us something happened. The signature is checked first; each event id is handled once.
     For a salary credit we do not trust the webhook's amount: we sync the account from HePaid's API,
     which records the payment exactly once (scope §5: idempotency, webhooks, reconciliation).
+    For a payout (transfer.*) we likewise ask HePaid for the transfer's status before recording it.
     """
     provider = get_provider()
     try:
@@ -112,4 +113,12 @@ def hepaid_webhook_view(request):
                 # Forget the event so HePaid's retry is processed, and ask HePaid to retry
                 WebhookEvent.objects.filter(event_id=event.event_id).delete()
                 return JsonResponse({"ok": False}, status=503)
+
+    if event.event_type.startswith("transfer."):
+        from splits.models import SplitItem
+        from splits.services import send_payout
+
+        item = SplitItem.objects.filter(reference=event.transfer_reference).first()
+        if item is not None:
+            send_payout(item, provider)  # checks HePaid first, so a replayed event changes nothing
     return JsonResponse({"ok": True})

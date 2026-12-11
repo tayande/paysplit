@@ -48,10 +48,24 @@ class Credit:
 
 
 @dataclass
+class TransferResult:
+    """Where a payout to a bank account stands at the provider."""
+
+    PENDING = "pending"      # sent, the bank has not answered yet
+    SUCCEEDED = "succeeded"  # the money reached the account
+    FAILED = "failed"        # it did not; the amount comes back
+    REVERSED = "reversed"    # it succeeded, then the bank sent it back
+
+    status: str
+    failure_reason: str = ""
+
+
+@dataclass
 class WebhookEvent:
     event_id: str
     event_type: str
     account_reference: str  # which collection account it is about, if any
+    transfer_reference: str = ""  # which payout it is about, if any
 
 
 class PaymentProvider:
@@ -75,6 +89,17 @@ class PaymentProvider:
 
     def list_credits(self, reference):
         """Every confirmed payment into the account with this reference, as a list of Credit."""
+        raise NotImplementedError
+
+    def send_transfer(self, reference, amount_kobo, bank_code, account_number, account_name, narration):
+        """
+        Pay a bank account. The same reference never pays twice. Returns TransferResult.
+        Raises ProviderError when we cannot tell whether the transfer was created (e.g. a timeout).
+        """
+        raise NotImplementedError
+
+    def get_transfer(self, reference):
+        """The TransferResult for this reference, or None if the provider has no such transfer."""
         raise NotImplementedError
 
     def parse_webhook(self, headers, raw_body):

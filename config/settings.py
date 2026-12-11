@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "destinations",
     "payments",
     "kyc",
+    "splits",
 ]
 
 MIDDLEWARE = [
