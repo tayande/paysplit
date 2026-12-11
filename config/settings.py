@@ -144,4 +144,6 @@ HEPAID_SECRET_KEY = os.environ.get("HEPAID_SECRET_KEY", "")
 HEPAID_BASE_URL = os.environ.get("HEPAID_BASE_URL", "https://hepaid-be-dev-14573850302.europe-west1.run.app/v1")
 # The whsec_ secret HePaid shows when a webhook endpoint is added in its console
 HEPAID_WEBHOOK_SECRET = os.environ.get("HEPAID_WEBHOOK_SECRET", "")
+# Test keys mean sandbox mode, where staff may simulate a salary payment (no real money exists to pay in)
+PAYMENTS_SANDBOX = HEPAID_SECRET_KEY.startswith("hp_test_")
 

@@ -856,6 +856,7 @@ a { color: inherit; }
 }
 .badge { display: inline-flex; align-items: center; height: 25px; padding: 0 6px; border-radius: 13px; font-size: 12px; }
 .badge--success { background: #EEF5F0; color: #589E67; }
+.badge--info { background: #EAF4FD; color: #1D7FD8; }
 .amount { font-weight: 500; }
 .amount--in { color: #0F9523; }
 .amount--out { color: var(--blue-500); }

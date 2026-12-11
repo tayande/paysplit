@@ -3,6 +3,7 @@ Payment records kept on our side:
 - SalaryAccount: the user's dedicated salary collection account at the payment provider (PRD FR-07).
 - SalaryCredit: one confirmed incoming payment, linked to its ledger transaction. The provider's
   credit id is unique, so a payment reported twice (webhook and sync, or a webhook retry) is recorded once.
+  In sandbox mode staff can also simulate a payment; it is marked is_simulated and shown as such.
 - WebhookEvent: each webhook delivery received, by its unique event id (audit, and to ignore repeats).
 """
 from django.conf import settings
@@ -43,6 +44,8 @@ class SalaryCredit(models.Model):
     sender_name = models.CharField(max_length=150, blank=True)
     paid_at = models.DateTimeField(null=True, blank=True)
     ledger_transaction = models.OneToOneField(LedgerTransaction, on_delete=models.PROTECT, related_name="salary_credit")
+    # True for a sandbox test payment created by staff, never for a payment reported by the provider
+    is_simulated = models.BooleanField(default=False)
     recorded_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
