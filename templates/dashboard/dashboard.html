@@ -1,7 +1,7 @@
 {% extends "app_base.html" %}
 {% load money humanize %}
 {% comment %}
-  Dashboard (Figma "dashboard"): the dark banner with the latest notification, Total Revenue and three
+  Dashboard (Figma "dashboard"): the dark banner with the latest notifications, Salary Account Balance and three
   metric cards, the cash-flow chart, the Salary Partition ring, Recent Activity & Splits and the wallets.
   The setup steps ("Configure your Salary Partitions") open over it as a modal.
 {% endcomment %}
@@ -17,18 +17,31 @@
     <p class="dash-hero__date"><strong>{% now "l" %},</strong> {% now "F jS, Y" %}</p>
   </div>
 
-  <div class="dash-hero__notices" aria-label="Latest notification">
+  <div class="dash-hero__notices" aria-label="Latest notifications" data-notices>
     <span class="dash-hero__card dash-hero__card--back2" aria-hidden="true"></span>
     <span class="dash-hero__card dash-hero__card--back1" aria-hidden="true"></span>
-    <article class="dash-hero__card">
-      <div class="dash-hero__card-head">
-        <span class="dash-hero__card-label">{% include "partials/icons/notification.html" with size=16 %}Notification</span>
-        <a class="dash-hero__card-link" href="{% url 'notifications:list' %}">View {% include "partials/icons/arrow-right.html" with size=14 %}</a>
+    {% for notification in latest_notifications %}
+      <article class="dash-hero__card" {% if not forloop.first %}hidden{% endif %} data-notice>
+        <div class="dash-hero__card-head">
+          <span class="dash-hero__card-label">{% include "partials/icons/notification.html" with size=16 %}Notification</span>
+          <a class="dash-hero__card-link" href="{{ notification.link|default:'/notifications/' }}">View {% include "partials/icons/chevron-right.html" with size=14 %}</a>
+        </div>
+        <p class="dash-hero__card-text">{{ notification.body }}</p>
+      </article>
+    {% empty %}
+      <article class="dash-hero__card">
+        <div class="dash-hero__card-head">
+          <span class="dash-hero__card-label">{% include "partials/icons/notification.html" with size=16 %}Notification</span>
+          <a class="dash-hero__card-link" href="{% url 'notifications:list' %}">View {% include "partials/icons/chevron-right.html" with size=14 %}</a>
+        </div>
+        <p class="dash-hero__card-text">{% if onboarding.complete %}No notifications yet. When your salary arrives and is split, you will see it here.{% else %}Welcome to PaySplit. Your next step is to complete onboarding.{% endif %}</p>
+      </article>
+    {% endfor %}
+    {% if latest_notifications|length > 1 %}
+      <div class="dash-hero__dots" role="group" aria-label="Choose notification">
+        {% for notification in latest_notifications %}<button type="button" class="{% if forloop.first %}is-active{% endif %}" aria-label="Notification {{ forloop.counter }}" data-notice-dot></button>{% endfor %}
       </div>
-      {% with latest=latest_notifications|first %}
-        <p class="dash-hero__card-text">{% if latest %}{{ latest.body }}{% else %}No notifications yet. When your salary arrives and is split, you will see it here.{% endif %}</p>
-      {% endwith %}
-    </article>
+    {% endif %}
   </div>
 
   <div class="dash-hero__actions">
@@ -40,30 +53,49 @@
 <div class="dash">
   {% include "partials/messages.html" %}
 
+  {% if not onboarding.complete %}
+    <section class="onboard-banner" aria-labelledby="onboard-title">
+      <div class="onboard-banner__box">
+        {% load static %}<img class="onboard-banner__art" src="{% static 'img/kyc-id-card.png' %}" alt="" width="38" height="48">
+        <div class="onboard-banner__text">
+          <h2 class="onboard-banner__title" id="onboard-title">Complete Onboarding</h2>
+          <p>{% if request.user.is_kyc_approved %}Add your salary details and your first rule to start splitting automatically{% else %}Verify your account to unlock splitting and get a dedicated account number{% endif %}</p>
+        </div>
+        <a class="onboard-banner__btn" href="{% url 'dashboard:home' %}?panel=onboarding">Complete Onboarding {% include "partials/icons/arrow-right.html" with size=16 %}</a>
+      </div>
+    </section>
+  {% endif %}
+
   <section class="dash__overview" aria-label="Overview">
     <div class="revenue">
-      <h2 class="revenue__label">Total Revenue</h2>
-      <p class="revenue__amount">{% if revenue.amount %}{{ revenue.amount|naira }}{% else %}₦0{% endif %}</p>
+      <h2 class="revenue__label">Salary Account Balance</h2>
+      <div class="revenue__row">
+        <p class="revenue__amount" data-balance data-hidden-text="₦ * * * * *">{{ balance.amount|naira }}</p>
+        <button class="revenue__eye" type="button" aria-pressed="false" aria-label="Hide balance" data-balance-toggle>{% include "partials/icons/eye-open.html" with size=28 %}</button>
+      </div>
       <p class="revenue__meta">
-        {% if revenue.received %}Direct deposit{% if revenue.bank %} via {{ revenue.bank }}{% endif %}{% elif revenue.amount %}Expected monthly salary{% else %}No salary yet{% endif %}
-        <a href="{% url 'dashboard:setup' 'income' %}">Configure</a>
+        {% if balance.masked_number %}{{ balance.masked_number }} {{ balance.name }}{% else %}No salary account yet{% endif %}
+        <a href="{% url 'payments:salary_account' %}">View Account Details</a>
       </p>
     </div>
 
     <a class="metric-card" href="{% url 'splits:rules' %}">
-      <span class="metric-card__head">Split Allocation {% include "partials/icons/arrow-right.html" with size=18 %}</span>
+      <span class="metric-card__head">Split Allocation {% include "partials/icons/chevron-right.html" with size=20 %}</span>
       <span class="metric-card__value">{{ cards.allocated|naira }}</span>
-      <span class="metric-card__foot"><span>Allocation Rate</span>{% if cards.percent is not None %}<span class="is-green">&uarr; {{ cards.percent }}% of Salary</span>{% else %}<span>No salary yet</span>{% endif %}</span>
+      <span class="metric-card__foot">
+        {% if cards.active_rules %}<span>{{ cards.active_rules }} Split{{ cards.active_rules|pluralize }} running</span>{% else %}<span>No set rule</span>{% endif %}
+        <span class="is-green">&uarr; {% if cards.percent is not None and cards.active_rules %}{{ cards.percent }}% of Salary{% else %}-{% endif %}</span>
+      </span>
     </a>
     <a class="metric-card" href="{% url 'destinations:list' %}">
-      <span class="metric-card__head">Total in Vaults {% include "partials/icons/arrow-right.html" with size=18 %}</span>
+      <span class="metric-card__head">Total in Wallets {% include "partials/icons/chevron-right.html" with size=20 %}</span>
       <span class="metric-card__value">{{ cards.vault_total|naira }}</span>
-      <span class="metric-card__foot"><span>Active Vaults</span><span class="is-dark">{{ cards.target_count }} Target Pocket{{ cards.target_count|pluralize }}</span></span>
+      <span class="metric-card__foot"><span>Active wallets</span><span class="is-dark">{% if cards.vault_count %}{{ cards.target_count }} Target wallet{{ cards.target_count|pluralize }}{% else %}No wallet created{% endif %}</span></span>
     </a>
     <a class="metric-card" href="{% url 'splits:history' %}">
-      <span class="metric-card__head">Next Split Run {% include "partials/icons/arrow-right.html" with size=18 %}</span>
-      <span class="metric-card__value">{% if cards.next_split %}{{ cards.next_split|date:"M j, Y" }}{% else %}Not set{% endif %}</span>
-      <span class="metric-card__foot"><span>Fund Status</span>{% if cards.fund_available %}<span class="is-green">Available</span>{% else %}<span class="is-red">Unavailable</span>{% endif %}</span>
+      <span class="metric-card__head">Expected Next Split Run {% include "partials/icons/chevron-right.html" with size=20 %}</span>
+      <span class="metric-card__value">{% if cards.next_split %}{{ cards.next_split|date:"M j, Y" }}{% else %}-{% endif %}</span>
+      <span class="metric-card__foot metric-card__foot--pill"><span>Fund Status:</span>{% if cards.fund_available %}<span class="pill pill--green">Available</span>{% else %}<span class="pill pill--red">Unavailable</span>{% endif %}</span>
     </a>
   </section>
 
@@ -78,11 +110,13 @@
             </p>
           </div>
           <div class="flow__controls">
-            <span class="flow__legend"><span class="dot dot--blue"></span>Savings Vaults</span>
-            <span class="flow__legend"><span class="dot dot--dark"></span>Transfers &amp; Bills</span>
+            <span class="flow__legend"><span class="dot dot--blue"></span>Wallets</span>
+            <span class="flow__legend"><span class="dot dot--dark"></span>Beneficiaries</span>
             <span class="flow__range">Last 9 months</span>
           </div>
         </div>
+        <div class="flow__plot">
+        <ol class="flow__axis" aria-hidden="true">{% for label in flow.scale %}<li>{{ label }}</li>{% endfor %}</ol>
         <div class="flow__chart" role="img" aria-label="Money split to wallets and beneficiaries over the last 9 months">
           <span class="flow__zero" aria-hidden="true"></span>
           {% for month in flow.months %}
@@ -98,32 +132,28 @@
             </div>
           {% endfor %}
         </div>
+        </div>
       </section>
 
       <section class="partition" aria-labelledby="partition-title">
         <div class="partition__head">
           <h2 class="partition__title" id="partition-title">Salary Partition</h2>
-          <a class="partition__link" href="{% url 'splits:rules' %}">Edit rule {% include "partials/icons/arrow-right.html" with size=16 %}</a>
+          <a class="partition__link" href="{% url 'splits:rules' %}">See rules {% include "partials/icons/chevron-right.html" with size=18 %}</a>
         </div>
         <div class="partition__card">
-          {% if partition %}
-            <svg class="ring" viewBox="0 0 200 200" role="img" aria-label="{{ partition.left_percent }}% of your salary is left to spend">
-              <circle cx="100" cy="100" r="74" class="ring__track"/>
-              <circle cx="100" cy="100" r="74" class="ring__arc ring__arc--blue" stroke-dasharray="{{ partition.vault_dash }} {{ partition.circumference }}" transform="rotate(-90 100 100)"/>
-              <circle cx="100" cy="100" r="74" class="ring__arc ring__arc--dark" stroke-dasharray="{{ partition.transfer_dash }} {{ partition.circumference }}" stroke-dashoffset="{{ partition.transfer_offset }}" transform="rotate(-90 100 100)"/>
-              <circle cx="100" cy="100" r="58" class="ring__inner"/>
-              <text x="100" y="82" class="ring__label">Spend Account</text>
-              <text x="100" y="94" class="ring__label">Remainder</text>
-              <text x="100" y="118" class="ring__value">{{ partition.left|naira }}</text>
-              <text x="100" y="136" class="ring__hint">{{ partition.left_percent }}% Left for Living</text>
-            </svg>
-            <div class="partition__split">
-              <a href="{% url 'destinations:list' %}"><span><strong>{{ partition.vaults|naira }}</strong><small>Savings Vaults</small></span>{% include "partials/icons/arrow-right.html" with size=16 %}</a>
-              <a href="{% url 'destinations:list' %}?tab=beneficiary" class="is-dark"><span><strong>{{ partition.transfers|naira }}</strong><small>Transfers &amp; Bills</small></span>{% include "partials/icons/arrow-right.html" with size=16 %}</a>
-            </div>
-          {% else %}
-            <p class="partition__empty">Once your first salary arrives, this shows how your rules divide it and what is left to spend.</p>
-          {% endif %}
+          <svg class="ring" viewBox="0 0 200 200" role="img" aria-label="{% if partition.empty %}No salary yet{% else %}{{ partition.left_percent }}% of your salary is left{% endif %}">
+            <circle cx="100" cy="100" r="74" class="ring__rest"/>
+            {% if partition.vault_dash %}<circle cx="100" cy="100" r="74" class="ring__arc ring__arc--blue" stroke-dasharray="{{ partition.vault_dash }} {{ partition.circumference }}" transform="rotate(-90 100 100)"/>{% endif %}
+            {% if partition.transfer_dash %}<circle cx="100" cy="100" r="74" class="ring__arc ring__arc--dark" stroke-dasharray="{{ partition.transfer_dash }} {{ partition.circumference }}" stroke-dashoffset="{{ partition.transfer_offset }}" transform="rotate(-90 100 100)"/>{% endif %}
+            <circle cx="100" cy="100" r="62" class="ring__inner"/>
+            <text x="100" y="86" class="ring__label">Salary Remaining</text>
+            <text x="100" y="110" class="ring__value">{{ partition.left|naira }}</text>
+            <text x="100" y="128" class="ring__hint">{% if partition.empty %}-{% else %}{{ partition.left_percent }}{% endif %}% Left</text>
+          </svg>
+          <div class="partition__split">
+            <a href="{% url 'destinations:list' %}"><span><strong>{{ partition.vaults|naira }}</strong><small>Wallets</small></span>{% include "partials/icons/chevron-right.html" with size=18 %}</a>
+            <a href="{% url 'destinations:list' %}?tab=beneficiary" class="is-dark"><span><strong>{{ partition.transfers|naira }}</strong><small>Beneficiaries</small></span>{% include "partials/icons/chevron-right.html" with size=18 %}</a>
+          </div>
         </div>
       </section>
 
@@ -137,9 +167,9 @@
               <input type="search" name="q" value="{{ activity_search }}" placeholder="Search">
             </label>
             <div class="segmented" role="group" aria-label="Filter activity">
-              <button class="segmented__item {% if activity_kind == 'all' %}is-active{% endif %}" type="submit" name="activity" value="all">All</button>
-              <button class="segmented__item {% if activity_kind == 'vaults' %}is-active{% endif %}" type="submit" name="activity" value="vaults">Vaults</button>
-              <button class="segmented__item {% if activity_kind == 'transfer' %}is-active{% endif %}" type="submit" name="activity" value="transfer">Transfer</button>
+              <button class="segmented__item {% if activity_kind == 'all' %}is-active{% endif %}" type="submit" name="activity" value="all">All Transactions</button>
+              <button class="segmented__item {% if activity_kind == 'vaults' %}is-active{% endif %}" type="submit" name="activity" value="vaults">Wallets</button>
+              <button class="segmented__item {% if activity_kind == 'transfer' %}is-active{% endif %}" type="submit" name="activity" value="transfer">Beneficiaries</button>
             </div>
           </div>
         </form>
@@ -158,31 +188,33 @@
             <tbody>
               {% for row in activity_rows %}
                 <tr>
-                  <td><span class="row-logo">{% if row.item.beneficiary %}{% include "partials/icons/send.html" with size=20 %}{% else %}{% include "partials/icons/wallet.html" with size=14 %}{% endif %}</span>{% if row.item %}{{ row.item.destination_name }}{% else %}{{ row.description }}{% endif %}</td>
+                  <td><span class="row-icon row-icon--out">{% if row.amount_kobo > 0 %}{% include "partials/icons/money-receive.html" with size=14 %}{% else %}{% include "partials/icons/money-send.html" with size=14 %}{% endif %}</span>{% if row.item %}{{ row.item.destination_name }}{% if row.item.wallet_id %} Wallet{% endif %}{% else %}{{ row.description }}{% endif %}</td>
                   <td><span class="chip">{{ row.kind }}</span></td>
                   <td>{{ row.date|date:"M j, Y" }}</td>
                   <td>{% include "transactions/status_badge.html" with status=row.status label=row.status_label %}</td>
-                  <td class="amount">{% if row.amount_kobo > 0 %}+{{ row.amount_kobo|naira }}{% else %}-{{ row.amount_kobo|naira|slice:"1:" }}{% endif %}</td>
-                  <td class="data-table__right"><a class="row-chevron" href="{% url 'transactions:receipt' row.reference %}" aria-label="Receipt for {{ row.reference }}">{% include "partials/icons/arrow-right.html" with size=18 %}</a></td>
+                  <td class="amount amount--out">{% if row.amount_kobo > 0 %}+{{ row.amount_kobo|naira }}{% else %}-{{ row.amount_kobo|naira|slice:"1:" }}{% endif %}</td>
+                  <td class="data-table__right"><a class="row-chevron" href="{% url 'transactions:receipt' row.reference %}" aria-label="Receipt for {{ row.reference }}">{% include "partials/icons/chevron-right.html" with size=20 %}</a></td>
                 </tr>
               {% empty %}
-                <tr><td class="data-table__empty" colspan="6">{% if activity_search or activity_kind != "all" %}Nothing matches.{% else %}No activity yet. Your salary and every split will show here.{% endif %}</td></tr>
+                <tr><td class="data-table__empty" colspan="6">
+                  {% if activity_search or activity_kind != "all" %}Nothing matches.{% else %}<span class="empty-state"><strong>No activity yet</strong>Activities will be displayed here.</span>{% endif %}
+                </td></tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
         <div class="table-card__foot">
           <p class="table-card__count">Showing {{ activity_rows|length }} of {{ activity_total|intcomma }} activity entr{{ activity_total|pluralize:"y,ies" }}</p>
-          <a class="table-link" href="{% url 'transactions:list' %}">View Full Ledger {% include "partials/icons/arrow-right.html" with size=14 %}</a>
+          <a class="table-link" href="{% url 'transactions:list' %}">View Full Ledger {% include "partials/icons/chevron-right.html" with size=16 %}</a>
         </div>
       </section>
 
       <section class="wallet-stack" aria-labelledby="wallets-title">
-        <a class="wallet-stack__head" href="{% url 'destinations:list' %}"><h2 class="wallet-stack__title" id="wallets-title">Wallets</h2>{% include "partials/icons/arrow-right.html" with size=18 %}</a>
+        <a class="wallet-stack__head" href="{% url 'destinations:list' %}"><h2 class="wallet-stack__title" id="wallets-title">Wallets</h2>{% include "partials/icons/chevron-right.html" with size=20 %}</a>
         {% if wallet_cards %}
           <div class="wallet-stack__cards">
             {% for card in wallet_cards %}
-              <a class="stack-card stack-card--{{ forloop.counter }}" href="{% url 'destinations:wallet_detail' card.wallet.pk %}">
+              <a class="stack-card stack-card--{{ card.wallet.accent_color }}" style="z-index: {{ forloop.counter }}" href="{% url 'destinations:wallet_detail' card.wallet.pk %}">
                 <span class="stack-card__icon">{% include "destinations/wallet_icon.html" with category=card.wallet.category %}</span>
                 <span class="stack-card__name"><strong>{{ card.wallet.name }}</strong><small>{{ card.wallet.get_category_display }}</small></span>
                 <span class="stack-card__balance">{{ card.balance|naira }}</span>
@@ -190,7 +222,10 @@
             {% endfor %}
           </div>
         {% else %}
-          <p class="wallet-stack__empty">No wallets yet. <a href="{% url 'destinations:wallet_create' %}">Create one</a> to set money aside from each salary.</p>
+          <div class="wallet-stack__empty">
+            <span class="empty-state"><strong>No wallet yet</strong>You have no wallet to display yet. Create a wallet</span>
+            <a class="wallet-stack__create" href="{% url 'destinations:wallet_create' %}">Create Wallet</a>
+          </div>
         {% endif %}
       </section>
     </div>
@@ -198,12 +233,16 @@
 </div>
 {% endblock %}
 
+{% block setup_prompt %}{% endblock %}
+
 {% block modal %}
   {% if setup_step %}{% include "dashboard/setup_modal.html" with form=setup_form %}{% endif %}
+  {% if show_onboarding %}{% include "dashboard/onboarding_panel.html" %}{% endif %}
 {% endblock %}
 
 {% block scripts %}
   {% load static %}
   <script src="{% static 'js/destinations.js' %}" defer></script>
   <script src="{% static 'js/splits.js' %}" defer></script>
+  <script src="{% static 'js/dashboard.js' %}" defer></script>
 {% endblock %}

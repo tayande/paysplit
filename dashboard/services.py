@@ -25,14 +25,13 @@ def _month_start(day, months_back=0):
     return date(year, month, 1)
 
 
-def revenue(user):
-    """Total Revenue: the latest salary received (or the expected salary before the first one arrives)."""
+def salary_balance(user):
+    """Salary Account Balance: what is in the salary account now (from the ledger), and which account it is."""
     account = SalaryAccount.objects.filter(user=user, status=SalaryAccount.ACTIVE).first()
-    latest = SalaryCredit.objects.filter(salary_account__user=user).order_by("-recorded_at").first()
     return {
-        "amount": latest.amount_kobo if latest else user.expected_salary_kobo,
-        "received": latest is not None,
-        "bank": account.bank_name if account else "",
+        "amount": balance_of(get_salary_account(user)),
+        "masked_number": f"*****{account.account_number[-4:]}" if account else "",
+        "name": user.get_full_name(),
     }
 
 
@@ -44,6 +43,7 @@ def metric_cards(user, summary):
     return {
         "allocated": allocated,
         "percent": summary.get("percent"),
+        "active_rules": user.split_rules.filter(status="active").count(),
         "vault_total": sum(wallet_balance(w) for w in wallets),
         "vault_count": len(wallets),
         "target_count": sum(1 for w in wallets if w.target_kobo),
@@ -79,11 +79,29 @@ def cash_flow(user):
     for month in months:
         month["up"] = round(month["vaults"] * 100 / biggest)
         month["down"] = round(month["transfers"] * 100 / biggest)
+    # The side axis: three steps up and three down from ₦0, as in the design
+    top = biggest if biggest > 1 else 0  # 1 only stands in for "no money yet"
+    steps = [top, top * 2 // 3, top // 3]
+    if top:
+        scale = [short_naira(v) for v in steps] + ["₦0"] + [f"-{short_naira(v)}" for v in reversed(steps)]
+    else:
+        scale = ["", "", "", "₦0", "", "", ""]  # nothing split yet: only the zero line is labelled
 
     this_month = _salary_in(user, _month_start(today), None)
     last_month = _salary_in(user, _month_start(today, 1), _month_start(today))
     change = round((this_month - last_month) * 100 / last_month) if last_month else None
-    return {"months": months, "this_month": this_month, "change": change}
+    return {"months": months, "this_month": this_month, "change": change, "scale": scale}
+
+
+def short_naira(amount_kobo):
+    """Axis labels: ₦850K, ₦1.2M, ₦0."""
+    naira = amount_kobo // 100
+    if naira >= 1_000_000:
+        tenths = naira // 100_000  # whole numbers only, e.g. 1,250,000 -> 12 -> "1.2"
+        return f"₦{tenths // 10}M" if tenths % 10 == 0 else f"₦{tenths // 10}.{tenths % 10}M"
+    if naira >= 1_000:
+        return f"₦{naira // 1_000}K"
+    return f"₦{naira}"
 
 
 def _salary_in(user, first, end):
@@ -100,7 +118,8 @@ def partition(user, summary):
     """
     baseline = summary.get("baseline")
     if not baseline:
-        return None
+        return {"empty": True, "vaults": 0, "transfers": 0, "left": 0, "circumference": 464.96,
+                "vault_dash": 0, "transfer_dash": 0, "transfer_offset": 0}
     plan, left = plan_split(user, baseline, baseline)
     vaults = sum(p.amount_kobo for p in plan if p.will_pay and p.rule.wallet_id)
     transfers = sum(p.amount_kobo for p in plan if p.will_pay and p.rule.beneficiary_id)
@@ -119,15 +138,28 @@ def partition(user, summary):
     }
 
 
+def onboarding(user):
+    """The Complete Onboarding panel: sign up (always done here), KYC, and the setup checklist."""
+    steps = [
+        {"key": "signup", "title": "Signup Account", "text": "Create your Paysplit account", "done": True},
+        {"key": "kyc", "title": "Complete KYC", "text": "Verify using a government-issued ID", "done": user.is_kyc_approved},
+        {"key": "setup", "title": "Setup Checklist", "text": "Add salary source and set your first rule.",
+         "done": user.setup_completed_at is not None},
+    ]
+    done = sum(1 for step in steps if step["done"])
+    return {"steps": steps, "percent": done * 100 // len(steps), "complete": done == len(steps)}
+
+
 def dashboard_context(user):
     summary = allocation_summary(user)
     hour = timezone.localtime().hour
     return {
         "greeting": "Good Morning" if hour < 12 else ("Good Afternoon" if hour < 17 else "Good Evening"),
-        "revenue": revenue(user),
+        "balance": salary_balance(user),
         "cards": metric_cards(user, summary),
         "flow": cash_flow(user),
         "partition": partition(user, summary),
         "wallet_cards": [{"wallet": w, "balance": wallet_balance(w)} for w in Wallet.objects.filter(user=user)[:3]],
+        "onboarding": onboarding(user),
         "latest_notifications": user.notifications.all()[:3],
     }

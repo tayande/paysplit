@@ -23,16 +23,57 @@
       {% include "partials/icons/notification.html" with size=20 %}
       {% if unread_count %}<span class="tool-btn__badge" aria-hidden="true">{% if unread_count > 9 %}9+{% else %}{{ unread_count }}{% endif %}</span>{% endif %}
     </a>
-    <details class="profile">
+    {# Profile pop-up (Figma "Modal"): who you are, your salary account, Log Out (asks first) and View Profile #}
+    <details class="profile" data-profile>
       <summary class="profile__pill">
         <span class="profile__avatar" aria-hidden="true">{{ request.user.first_name|first|upper }}</span>
         <span>{{ request.user.first_name }}</span>
       </summary>
-      <div class="profile__menu">
-        <a href="{% url 'payments:salary_account' %}">Salary account</a>
-        <form method="post" action="{% url 'accounts:logout' %}">
+      {% with account=request.user.salary_account %}
+      <div class="profile-pop" data-profile-main>
+        <div class="profile-pop__head">
+          <span class="profile-pop__avatar" aria-hidden="true">{{ request.user.first_name|first|upper }}{{ request.user.last_name|first|upper }}</span>
+          <div>
+            <p class="profile-pop__name">{{ request.user.get_full_name }}</p>
+            <p class="profile-pop__status">{% if request.user.is_kyc_approved %}Verified{% else %}Not verified{% endif %}</p>
+          </div>
+          <button class="profile-pop__close" type="button" aria-label="Close" data-profile-close>{% include "partials/icon_close.html" %}</button>
+        </div>
+        <div class="profile-pop__body">
+          {% if account.status == "active" %}
+            <div class="profile-pop__number-row">
+              <div>
+                <p class="profile-pop__label">Account Number:</p>
+                <p class="profile-pop__number">{{ account.account_number }}</p>
+              </div>
+              <button class="profile-pop__copy" type="button" aria-label="Copy account number" data-profile-copy="{{ account.account_number }}">{% include "partials/icons/copy.html" with size=24 %}</button>
+            </div>
+            <p class="profile-pop__label">Account Name:</p>
+            <p class="profile-pop__value">{{ account.account_name|default:request.user.get_full_name }}</p>
+            <p class="profile-pop__label">Bank Name:</p>
+            <p class="profile-pop__value">{{ account.bank_name }} / PaySplit</p>
+            <p class="profile-pop__copied" aria-live="polite" data-profile-copied></p>
+          {% else %}
+            <p class="profile-pop__note">Your salary account number shows here once identity verification is approved.</p>
+          {% endif %}
+        </div>
+        <form class="profile-pop__actions" method="post" action="{% url 'accounts:logout' %}">
           {% csrf_token %}
-          <button type="submit">Log out</button>
+          <button class="sheet__btn sheet__btn--secondary" type="submit" data-signout-open>Log Out</button>
+          <a class="sheet__btn sheet__btn--primary" href="{% url 'payments:salary_account' %}">View Profile</a>
+        </form>
+      </div>
+      {% endwith %}
+      {# Sign out of Paysplit? (Figma "Modal-1"); without JavaScript, Log Out above signs out directly #}
+      <div class="profile-pop profile-pop--signout" role="alertdialog" aria-labelledby="signout-title" hidden data-signout>
+        <div class="profile-pop__ask">
+          <p class="profile-pop__ask-title" id="signout-title">Sign out of Paysplit?</p>
+          <p class="profile-pop__ask-text">If you sign out you'll need to sign in again to access your account.</p>
+        </div>
+        <form class="profile-pop__actions" method="post" action="{% url 'accounts:logout' %}">
+          {% csrf_token %}
+          <button class="sheet__btn sheet__btn--secondary" type="button" data-signout-cancel>Cancel</button>
+          <button class="sheet__btn sheet__btn--primary" type="submit">Sign out</button>
         </form>
       </div>
     </details>

@@ -18,19 +18,38 @@ class DashboardTests(SplitTestCase):
 
     def test_empty_dashboard(self):
         response = self.client.get("/dashboard/")
-        self.assertContains(response, "Total Revenue")
+        self.assertContains(response, "Salary Account Balance")
         self.assertContains(response, "No activity yet")
+        self.assertContains(response, "No set rule")
+        self.assertNotContains(response, "Complete Onboarding")  # KYC approved and setup done
 
     def test_numbers_after_a_salary_is_split(self):
         self.rule(self.savings, 1, percent="20")
         self.rule(self.mum, 2, fixed=30_000_00)
         self.receive_salary()
         response = self.client.get("/dashboard/")
-        self.assertContains(response, "₦100,000")             # total revenue and baseline
-        self.assertContains(response, "₦50,000")              # allocated: 20,000 + 30,000
+        self.assertContains(response, "₦50,000")              # allocated (20,000 + 30,000) and left in the account
         self.assertContains(response, "50% of Salary")
-        self.assertContains(response, "50% Left for Living")
+        self.assertContains(response, "50% Left")
+        self.assertContains(response, "2 Splits running")
+        self.assertContains(response, "*****7846")            # the salary account, masked
         self.assertContains(response, "Payout to beneficiary")
+
+    def test_onboarding_banner_and_panel(self):
+        self.user.kyc_status = "not_started"
+        self.user.save()
+        response = self.client.get("/dashboard/")
+        self.assertContains(response, "Complete Onboarding")
+        panel = self.client.get("/dashboard/?panel=onboarding")
+        self.assertContains(panel, "Complete your account setup")
+        self.assertContains(panel, "66%")  # signed up and setup done; KYC still to do
+
+    def test_profile_popup_shows_salary_account(self):
+        self.account.account_number = "4007609167"
+        self.account.save()
+        response = self.client.get("/dashboard/")
+        self.assertContains(response, "4007609167")
+        self.assertContains(response, "Sign out of Paysplit?")
 
     def test_activity_tabs(self):
         self.rule(self.savings, 1, fixed=10_000_00)

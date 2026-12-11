@@ -63,7 +63,8 @@ def dashboard_view(request):
     """The dashboard. After identity verification, the setup steps open over it until finished or closed."""
     if _needs_setup(request.user):
         return redirect("dashboard:setup", step="income")
-    return _page(request)
+    # "Complete Onboarding" opens the onboarding panel over the dashboard
+    return _page(request, {"show_onboarding": request.GET.get("panel") == "onboarding"})
 
 
 def _step_context(step):
