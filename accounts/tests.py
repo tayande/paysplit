@@ -170,7 +170,7 @@ class ProfileBasicsTests(TestCase):
     def test_nigerian_number_is_saved_in_one_format(self):
         for typed in ("0803 456 7890", "803 456 7890", "+2348034567890"):
             response = self.client.post(self.url, {"country": "NG", "phone_number": typed})
-            self.assertRedirects(response, self.url)
+            self.assertRedirects(response, reverse("kyc:identity"))
             self.user.refresh_from_db()
             self.assertEqual((self.user.country, self.user.phone_number), ("NG", "+2348034567890"))
 

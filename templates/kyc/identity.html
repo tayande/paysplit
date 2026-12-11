@@ -1,0 +1,66 @@
+{% extends "accounts/onboarding_base.html" %}
+{% comment %}
+  Step 2, Select Verification Region (Figma "KYC-1" / "KYC-2", PRD FR-04).
+  Nigeria: choose BVN or NIN and enter the 11 digits. International ID is shown but not built yet.
+  Figma's code-entry screen ("Verify BVN") is not used: Dojah's BVN/NIN checks do not send a code.
+{% endcomment %}
+
+{% block previous_url %}{% url 'accounts:onboarding_profile' %}{% endblock %}
+
+{% block step_body %}
+<form class="onboarding__form" method="post" novalidate data-identity-form>
+  {% csrf_token %}
+  <div class="onboarding__intro">
+    <h2 class="onboarding__title">Select Verification Region</h2>
+    <p class="onboarding__subtitle">Provide government identification credentials corresponding to your country.</p>
+  </div>
+
+  {% for error in form.non_field_errors %}<p class="field__error onboarding__error" role="alert">{{ error }}</p>{% endfor %}
+
+  <fieldset class="region-cards">
+    <legend class="visually-hidden">Verification region</legend>
+    <label class="region-card">
+      <input type="radio" name="region" value="ng" {% if form.region.value != "intl" %}checked{% endif %} data-region>
+      <span class="region-card__text"><strong>Nigeria Identity</strong><span>BVN + NIN</span></span>
+      <span class="region-card__radio" aria-hidden="true"></span>
+    </label>
+    <label class="region-card">
+      <input type="radio" name="region" value="intl" {% if form.region.value == "intl" %}checked{% endif %} data-region>
+      <span class="region-card__text"><strong>International ID</strong><span>Passport / Driver's License</span></span>
+      <span class="region-card__radio" aria-hidden="true"></span>
+    </label>
+  </fieldset>
+
+  <div class="identity-ng" data-region-panel="ng">
+    <fieldset class="field">
+      <legend class="field__label">Select Identity Verification Method *</legend>
+      <div class="tabs tabs--inline">
+        <label class="tabs__tab {% if form.id_type.value != 'nin' %}is-active{% endif %}">
+          <input class="visually-hidden" type="radio" name="id_type" value="bvn" {% if form.id_type.value != "nin" %}checked{% endif %} data-id-type>Bank Verification Number (BVN)
+        </label>
+        <label class="tabs__tab {% if form.id_type.value == 'nin' %}is-active{% endif %}">
+          <input class="visually-hidden" type="radio" name="id_type" value="nin" {% if form.id_type.value == "nin" %}checked{% endif %} data-id-type>National ID (NIN)
+        </label>
+      </div>
+      <label class="visually-hidden" for="id_number">ID number</label>
+      <input type="text" name="number" id="id_number" value="{{ form.number.value|default:'' }}" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="e.g,. 22234918239" {% if form.number.errors %}aria-invalid="true"{% endif %} aria-describedby="id-help">
+      {% for error in form.number.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+      <p class="identity-help" id="id-help">
+        <span data-help="bvn">Dial *565*0# on your registered mobile number to check BVN.</span>
+        <span data-help="nin" hidden>Dial *346# on your registered mobile number to check your NIN.</span>
+        Your identifier is strictly encrypted and transmitted via secure TLS to the approved verification provider. It is never logged in plaintext.
+      </p>
+    </fieldset>
+  </div>
+
+  <div class="identity-intl" data-region-panel="intl" hidden>
+    <p class="identity-intl__note">International ID verification (passport or driver's licence) is not available yet. PaySplit currently verifies Nigerian BVN or NIN.</p>
+  </div>
+
+  <button class="onboarding__submit" type="submit" data-identity-submit>Verify {% if form.id_type.value == "nin" %}NIN{% else %}BVN{% endif %}</button>
+</form>
+{% endblock %}
+
+{% block scripts %}
+  {% load static %}<script src="{% static 'js/onboarding.js' %}" defer></script>
+{% endblock %}

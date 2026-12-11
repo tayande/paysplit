@@ -15,5 +15,6 @@ urlpatterns = [
     ),
     path("accounts/", include("accounts.urls")),
     path("destinations/", include("destinations.urls")),
+    path("kyc/", include("kyc.urls")),
     path("admin/", admin.site.urls),
 ]
