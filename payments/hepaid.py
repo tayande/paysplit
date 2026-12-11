@@ -1,61 +1,194 @@
 """
 HePaid adapter (https://hepaid-docs.tobee.dev/).
 
-Every request sends the secret key as a Bearer token. Network failures and server errors become
-ProviderError, so callers can show "try again" instead of crashing; a 422 invalid_recipient on a
-lookup means the account does not exist.
+Every request sends the secret key as a Bearer token, and every write sends an Idempotency-Key, so a
+repeated request returns the first answer instead of acting twice. Network failures and server errors
+become ProviderError. Amounts from HePaid are already whole kobo.
 """
+import hashlib
+import hmac
+import json
+import time
+from datetime import datetime
+
 import requests
 from django.conf import settings
 from django.core.cache import cache
 
-from .provider import AccountNotFound, Bank, PaymentProvider, ProviderError
+from .provider import (
+    AccountNotFound,
+    Bank,
+    CollectionAccount,
+    Credit,
+    InvalidWebhook,
+    PaymentProvider,
+    ProviderError,
+    WebhookEvent,
+)
 
 TIMEOUT_SECONDS = 15
 BANKS_CACHE_KEY = "hepaid:banks:NGN"
 BANKS_CACHE_SECONDS = 24 * 60 * 60  # HePaid itself caches the list for a day
+WEBHOOK_TOLERANCE_SECONDS = 5 * 60  # HePaid's advice: refuse signatures older than 5 minutes
+PAGE_SIZE = 100
 
 
 class HePaidProvider(PaymentProvider):
+    name = "hepaid"
+
     def __init__(self):
         self.base_url = settings.HEPAID_BASE_URL.rstrip("/")
         self.secret_key = settings.HEPAID_SECRET_KEY
 
-    def _get(self, path, params):
+    def _request(self, method, path, params=None, body=None, idempotency_key=None):
         if not self.secret_key:
             raise ProviderError("The payment provider is not configured.")
+        headers = {"Authorization": f"Bearer {self.secret_key}"}
+        if idempotency_key:
+            headers["Idempotency-Key"] = idempotency_key
         try:
-            response = requests.get(
-                f"{self.base_url}{path}",
-                params=params,
-                headers={"Authorization": f"Bearer {self.secret_key}"},
-                timeout=TIMEOUT_SECONDS,
+            response = requests.request(
+                method, f"{self.base_url}{path}", params=params, json=body, headers=headers, timeout=TIMEOUT_SECONDS
             )
-            body = response.json()
+            payload = response.json()
         except (requests.RequestException, ValueError) as error:
             raise ProviderError("The payment provider could not be reached.") from error
-        return response.status_code, body
+        return response.status_code, payload
+
+    @staticmethod
+    def _error_code(payload):
+        return (payload.get("error") or {}).get("code", "")
+
+    # ---------- Banks ----------
 
     def list_banks(self):
         banks = cache.get(BANKS_CACHE_KEY)
         if banks is None:
-            status, body = self._get("/banks", {"currency": "NGN"})
-            if status != 200 or not body.get("success"):
+            status, payload = self._request("GET", "/banks", params={"currency": "NGN"})
+            if status != 200 or not payload.get("success"):
                 raise ProviderError("The bank list is not available right now.")
             banks = sorted(
-                (Bank(code=item["code"], name=item["name"].strip()) for item in body["data"]),
+                (Bank(code=item["code"], name=item["name"].strip()) for item in payload["data"]),
                 key=lambda bank: bank.name.lower(),
             )
             cache.set(BANKS_CACHE_KEY, banks, BANKS_CACHE_SECONDS)
         return banks
 
     def resolve_account(self, bank_code, account_number):
-        status, body = self._get(
-            "/banks/resolve", {"currency": "NGN", "bankCode": bank_code, "accountNumber": account_number}
+        status, payload = self._request(
+            "GET", "/banks/resolve", params={"currency": "NGN", "bankCode": bank_code, "accountNumber": account_number}
         )
-        if status == 200 and body.get("success"):
-            return body["data"]["accountName"]
-        error_code = (body.get("error") or {}).get("code")
-        if error_code == "invalid_recipient":
+        if status == 200 and payload.get("success"):
+            return payload["data"]["accountName"]
+        if self._error_code(payload) == "invalid_recipient":
             raise AccountNotFound()
         raise ProviderError("The account could not be checked right now.")
+
+    # ---------- Salary (collection) accounts ----------
+
+    def create_collection_account(self, reference, email, name, id_type, id_number):
+        body = {
+            "reference": reference,
+            "customer": {"email": email, "name": name},
+            "accountName": name,
+            "identity": {"type": "Bvn" if id_type == "bvn" else "Nin", "number": id_number},
+        }
+        # The reference doubles as the idempotency key: repeating this request can never open a second
+        # account. HePaid replays the stored answer for a repeated key, so each new attempt needs a new reference.
+        status, payload = self._request("POST", "/virtual-accounts", body=body, idempotency_key=reference)
+        account = self._collection_account(payload) if status in (200, 201) else None
+        if account is not None:
+            return account
+        data = payload.get("data") or {}
+        message = (payload.get("error") or {}).get("message") or data.get("failureReason") or "unknown error"
+        raise ProviderError(f"The salary account could not be created ({message}).")
+
+    def get_collection_account(self, reference):
+        status, payload = self._request("GET", f"/virtual-accounts/{reference}")
+        if status == 404:
+            return None
+        if status != 200:
+            raise ProviderError("The salary account could not be checked right now.")
+        return self._collection_account(payload)
+
+    @staticmethod
+    def _collection_account(payload):
+        """The account details from a HePaid answer, or None unless the account is Active."""
+        data = payload.get("data") or {}
+        if not payload.get("success") or data.get("status") != "Active" or not data.get("accounts"):
+            return None
+        first = data["accounts"][0]
+        return CollectionAccount(
+            bank_name=first["bankName"],
+            bank_code=first["bankCode"],
+            account_number=first["accountNumber"],
+            # HePaid's sandbox can shorten the per-bank name, so the full account name is preferred
+            account_name=data.get("accountName") or first.get("accountName", ""),
+        )
+
+    def list_credits(self, reference):
+        credits, page = [], 1
+        while True:
+            status, payload = self._request(
+                "GET", f"/virtual-accounts/{reference}/transactions", params={"page": page, "pageSize": PAGE_SIZE}
+            )
+            if status != 200 or not payload.get("success"):
+                raise ProviderError("Salary payments could not be checked right now.")
+            data = payload["data"]
+            for item in data["items"]:
+                # Only payments the gateway has confirmed count as money received (PRD FR-07)
+                if item.get("status") != "Succeeded":
+                    continue
+                fee = int(item.get("fee") or 0)
+                credits.append(
+                    Credit(
+                        credit_id=item["id"],
+                        amount_kobo=int(item["amount"]),
+                        fee_kobo=fee if item.get("feeBearer") == "Customer" else 0,
+                        sender_name=(item.get("sender") or {}).get("accountName") or "",
+                        paid_at=_parse_time(item.get("paidAt")),
+                    )
+                )
+            if page * PAGE_SIZE >= data.get("totalCount", 0):
+                return credits
+            page += 1
+
+    # ---------- Webhooks ----------
+
+    def parse_webhook(self, headers, raw_body):
+        """
+        HePaid signs `{t}.{raw body}` with HMAC-SHA256 using the endpoint's whsec_ secret, and sends
+        `HePaid-Signature: t=<unix seconds>,v1=<hex signature>`.
+        """
+        secret = settings.HEPAID_WEBHOOK_SECRET
+        if not secret:
+            raise InvalidWebhook("No webhook secret is configured.")
+        parts = dict(part.split("=", 1) for part in headers.get("HePaid-Signature", "").split(",") if "=" in part)
+        timestamp, signature = parts.get("t", ""), parts.get("v1", "")
+        if not timestamp.isdigit() or not signature:
+            raise InvalidWebhook("Missing signature.")
+        if abs(time.time() - int(timestamp)) > WEBHOOK_TOLERANCE_SECONDS:
+            raise InvalidWebhook("Signature is too old.")
+        expected = hmac.new(secret.encode(), f"{timestamp}.".encode() + raw_body, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected, signature):
+            raise InvalidWebhook("Signature does not match.")
+
+        try:
+            event = json.loads(raw_body)
+        except ValueError as error:
+            raise InvalidWebhook("Body is not JSON.") from error
+        account = (event.get("data") or {}).get("virtualAccount") or {}
+        return WebhookEvent(
+            event_id=str(event.get("id", "")),
+            event_type=str(event.get("type", "")),
+            account_reference=str(account.get("reference", "")),
+        )
+
+
+def _parse_time(value):
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None

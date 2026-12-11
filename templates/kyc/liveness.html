@@ -40,10 +40,15 @@
         <div class="approved__text">
           <h2 class="approved__title" id="approved-title">Identity Approved</h2>
           <p class="approved__subtitle">Your {{ id_label }} and liveness check have been authenticated by the provider.</p>
+          {% if salary_account.status == "active" %}
+            <p class="approved__note">Your salary account is ready: <strong>{{ salary_account.bank_name }} {{ salary_account.account_number }}</strong></p>
+          {% elif salary_account %}
+            <p class="approved__note">Your salary account could not be created yet. You can retry from the next page.</p>
+          {% endif %}
         </div>
         <div class="sheet__actions sheet__actions--single">
-          {# The Setup Checklist arrives with the dashboard; until then this goes to Destinations #}
-          <a class="sheet__btn sheet__btn--primary" href="{% url 'destinations:list' %}">Continue</a>
+          {# The Setup Checklist arrives with the dashboard; until then this opens the salary account #}
+          <a class="sheet__btn sheet__btn--primary" href="{% url 'payments:salary_account' %}">Continue</a>
         </div>
       </section>
     </div>
