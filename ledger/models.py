@@ -18,17 +18,19 @@ class LedgerAccount(models.Model):
     SALARY = "salary"                          # a user's salary account
     WALLET = "wallet"                          # a user's savings wallet
     PAYOUTS_IN_TRANSIT = "payouts_in_transit"  # sent to a beneficiary, waiting for the bank to confirm
+    PROVIDER_FEES = "provider_fees"            # fees the payment provider charged
 
     KIND_CHOICES = [
         (EXTERNAL, "External"),
         (SALARY, "Salary account"),
         (WALLET, "Wallet"),
         (PAYOUTS_IN_TRANSIT, "Payouts in transit"),
+        (PROVIDER_FEES, "Provider fees"),
     ]
 
     kind = models.CharField(max_length=30, choices=KIND_CHOICES)
     name = models.CharField(max_length=100)
-    # Empty for the shared system accounts (External, Payouts in transit)
+    # Empty for the shared system accounts (External, Payouts in transit, Provider fees)
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

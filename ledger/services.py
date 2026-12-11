@@ -32,6 +32,14 @@ def get_payouts_in_transit_account():
     return account
 
 
+def get_provider_fees_account():
+    """The one shared account that collects fees charged by the payment provider."""
+    account, _ = LedgerAccount.objects.get_or_create(
+        kind=LedgerAccount.PROVIDER_FEES, user=None, defaults={"name": "Provider fees"}
+    )
+    return account
+
+
 def get_salary_account(user):
     """Each user has exactly one salary account in the ledger."""
     account, _ = LedgerAccount.objects.get_or_create(

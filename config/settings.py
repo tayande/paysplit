@@ -134,7 +134,6 @@ if not DEBUG:
 EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "PaySplit <no-reply@paysplit.local>")
 
-# Squad (payments)
 # Identity verification (KYC): Dojah sandbox. Base URL is https://api.dojah.io in production.
 DOJAH_APP_ID = os.environ.get("DOJAH_APP_ID", "")
 DOJAH_SECRET_KEY = os.environ.get("DOJAH_SECRET_KEY", "")
@@ -143,6 +142,6 @@ DOJAH_BASE_URL = os.environ.get("DOJAH_BASE_URL", "https://sandbox.dojah.io")
 # Payments: HePaid (the gateway provided for PaySplit), test mode
 HEPAID_SECRET_KEY = os.environ.get("HEPAID_SECRET_KEY", "")
 HEPAID_BASE_URL = os.environ.get("HEPAID_BASE_URL", "https://hepaid-be-dev-14573850302.europe-west1.run.app/v1")
+# The whsec_ secret HePaid shows when a webhook endpoint is added in its console
+HEPAID_WEBHOOK_SECRET = os.environ.get("HEPAID_WEBHOOK_SECRET", "")
 
-SQUAD_SECRET_KEY = os.environ.get("SQUAD_SECRET_KEY", "")
-SQUAD_BASE_URL = os.environ.get("SQUAD_BASE_URL", "https://sandbox-api-d.squadco.com")
