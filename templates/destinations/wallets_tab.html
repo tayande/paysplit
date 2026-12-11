@@ -1,0 +1,49 @@
+{% load money %}
+{% if cards %}
+  <div class="wallet-cards">
+    {% for card in cards %}
+      {% with wallet=card.wallet %}
+      <article class="wallet-card wallet-card--{{ wallet.accent_color }}">
+        <div class="wallet-card__top">
+          <div class="wallet-card__id">
+            <span class="wallet-card__tile">{% include "destinations/wallet_icon.html" with category=wallet.category %}</span>
+            <div>
+              <h2 class="wallet-card__name">{{ wallet.name }}</h2>
+              <p class="wallet-card__category">{{ wallet.get_category_display }}</p>
+            </div>
+          </div>
+          <p class="wallet-card__balance">{{ card.balance|naira }}</p>
+        </div>
+
+        <div class="wallet-card__goal">
+          {% if card.percent is not None %}
+            <div class="wallet-card__goal-row">
+              <span>Target: {{ wallet.target_kobo|naira }}</span>
+              <strong>{{ card.percent }}%</strong>
+            </div>
+            <div class="progress" role="progressbar" aria-label="Progress towards target" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ card.percent }}">
+              <span class="progress__fill" style="width: {{ card.percent }}%"></span>
+              <span class="progress__thumb" style="--percent: {{ card.percent }}%"></span>
+            </div>
+          {% else %}
+            <div class="wallet-card__goal-row"><span>No target set</span></div>
+          {% endif %}
+        </div>
+
+        <div class="wallet-card__foot">
+          <p class="wallet-card__date">Created:&nbsp; {{ wallet.created_at|date:"M j Y" }}</p>
+          <a class="wallet-card__link" href="{% url 'destinations:wallet_detail' wallet.pk %}">View wallet {% include "partials/icons/arrow-right.html" with size=14 %}</a>
+        </div>
+      </article>
+      {% endwith %}
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="empty-card">
+    <h2 class="empty-card__title">No wallets yet</h2>
+    <p class="empty-card__text">Create a wallet to set money aside from each salary, for example an emergency buffer or school fees.</p>
+    <a class="btn-action" href="{% url 'destinations:wallet_create' %}">{% include "partials/icons/add.html" with size=16 %}Create Wallet</a>
+  </div>
+{% endif %}
+
+{% include "destinations/activity_table.html" with title="All Wallet Activity" view="list" %}

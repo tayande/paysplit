@@ -1,0 +1,78 @@
+{% comment %}
+  Create New Wallet (Figma "Modal", 678px), also used for Edit Wallet when `wallet` is set.
+  Create: Save keeps the wallet; Create Rule also keeps it and will open rule creation once split rules exist.
+  Edit: Cancel returns to the wallet; Save Changes updates it.
+{% endcomment %}
+<div class="overlay overlay--app">
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="wallet-modal-title">
+    <header class="sheet__header">
+      <h2 class="sheet__title" id="wallet-modal-title">{% if wallet %}Edit Wallet{% else %}Create New Wallet{% endif %}</h2>
+      <a class="sheet__close" href="{% if wallet %}{% url 'destinations:wallet_detail' wallet.pk %}{% else %}{% url 'destinations:list' %}{% endif %}" aria-label="Close">{% include "partials/icon_close.html" %}</a>
+    </header>
+
+    <form method="post" action="{% if wallet %}{% url 'destinations:wallet_edit' wallet.pk %}{% else %}{% url 'destinations:wallet_create' %}{% endif %}" novalidate>
+      {% csrf_token %}
+      {% for error in form.non_field_errors %}<p class="field__error sheet__error">{{ error }}</p>{% endfor %}
+
+      <div class="sheet__body">
+        <div class="field">
+          <label class="field__label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+          <input type="text" name="name" id="{{ form.name.id_for_label }}" value="{{ form.name.value|default:'' }}" maxlength="60" placeholder="e.g Children school fees" required {% if form.name.errors %}aria-invalid="true"{% endif %} autofocus>
+          {% for error in form.name.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="{{ form.category.id_for_label }}">{{ form.category.label }}</label>
+          <div class="select">
+            <select name="category" id="{{ form.category.id_for_label }}">
+              {% for value, label in form.fields.category.choices %}
+                <option value="{{ value }}" {% if form.category.value == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <span class="select__arrow">{% include "partials/icons/arrow-down.html" with size=24 %}</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="{{ form.target.id_for_label }}">{{ form.target.label }}</label>
+          <input type="text" name="target" id="{{ form.target.id_for_label }}" value="{{ form.target.value|default:'' }}" inputmode="decimal" placeholder="e.g ₦1,500,000" {% if form.target.errors %}aria-invalid="true"{% endif %} data-target-input>
+          {% for error in form.target.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+          <label class="check">
+            <input type="checkbox" name="no_target" {% if form.no_target.value %}checked{% endif %} data-no-target>
+            <span>{{ form.no_target.label }}</span>
+          </label>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="{{ form.accent_color.id_for_label }}">{{ form.accent_color.label }}</label>
+          <div class="select select--color">
+            <span class="select__swatch" data-swatch></span>
+            <select name="accent_color" id="{{ form.accent_color.id_for_label }}" data-color-select>
+              {% for value, label in form.fields.accent_color.choices %}
+                <option value="{{ value }}" {% if form.accent_color.value == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <span class="select__arrow">{% include "partials/icons/arrow-down.html" with size=24 %}</span>
+          </div>
+        </div>
+
+        {# Not in Figma; the PRD's Wallet form has an optional description (FR-09) #}
+        <div class="field sheet__wide">
+          <label class="field__label" for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
+          <input type="text" name="description" id="{{ form.description.id_for_label }}" value="{{ form.description.value|default:'' }}" maxlength="200" placeholder="e.g For the December trip to Calabar">
+          {% for error in form.description.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+        </div>
+      </div>
+
+      <div class="sheet__actions">
+        {% if wallet %}
+          <a class="sheet__btn sheet__btn--secondary" href="{% url 'destinations:wallet_detail' wallet.pk %}">Cancel</a>
+          <button class="sheet__btn sheet__btn--primary" type="submit">Save Changes</button>
+        {% else %}
+          <button class="sheet__btn sheet__btn--secondary" type="submit" name="action" value="save">Save</button>
+          <button class="sheet__btn sheet__btn--primary" type="submit" name="action" value="create_rule">Create Rule</button>
+        {% endif %}
+      </div>
+    </form>
+  </section>
+</div>

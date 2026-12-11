@@ -40,10 +40,29 @@ class User(AbstractUser):
     phone_number = models.CharField(max_length=20, blank=True)
     country = models.CharField(max_length=2, blank=True)
 
+    # Identity verification (KYC) status, using the PRD's statuses (FR-05).
+    # Money can only move once this is "approved" (FR-06); the KYC flow itself comes with the KYC feature.
+    KYC_NOT_STARTED = "not_started"
+    KYC_APPROVED = "approved"
+    KYC_STATUS_CHOICES = [
+        (KYC_NOT_STARTED, "Not started"),
+        ("in_progress", "In progress"),
+        ("pending_review", "Pending review"),
+        ("action_required", "Action required"),
+        (KYC_APPROVED, "Approved"),
+        ("rejected", "Rejected"),
+        ("reverification_required", "Re-verification required"),
+    ]
+    kyc_status = models.CharField(max_length=30, choices=KYC_STATUS_CHOICES, default=KYC_NOT_STARTED)
+
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["first_name", "last_name"]
 
     objects = UserManager()
+
+    @property
+    def is_kyc_approved(self):
+        return self.kyc_status == self.KYC_APPROVED
 
     @property
     def is_email_verified(self):

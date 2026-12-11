@@ -1,0 +1,52 @@
+{% extends "app_base.html" %}
+{% load money %}
+
+{% block title %}Destinations{% endblock %}
+{% block nav_destinations %}is-active{% endblock %}
+
+{% block messages %}{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page__head">
+    <h1 class="page__title">Destinations</h1>
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="{% url 'accounts:welcome' %}">Dashboard</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+      <span aria-current="page">Destinations</span>
+    </nav>
+  </div>
+
+  {% include "partials/messages.html" %}
+
+  <section class="panel">
+    <div class="panel__tools">
+      <div class="tabs" role="tablist" aria-label="Destination type">
+        <a class="tabs__tab {% if tab == 'wallets' %}is-active{% endif %}" href="{% url 'destinations:list' %}" role="tab" aria-selected="{% if tab == 'wallets' %}true{% else %}false{% endif %}">Wallets</a>
+        <a class="tabs__tab {% if tab == 'beneficiary' %}is-active{% endif %}" href="{% url 'destinations:list' %}?tab=beneficiary" role="tab" aria-selected="{% if tab == 'beneficiary' %}true{% else %}false{% endif %}">Beneficiary</a>
+      </div>
+      {% if tab == "wallets" %}
+        <a class="btn-action" href="{% url 'destinations:wallet_create' %}">{% include "partials/icons/add.html" with size=16 %}Create Wallet</a>
+      {% else %}
+        <a class="btn-action" href="{% url 'destinations:beneficiary_create' %}">{% include "partials/icons/add.html" with size=16 %}Add beneficiary</a>
+      {% endif %}
+    </div>
+
+    {% if tab == "wallets" %}
+      {% include "destinations/wallets_tab.html" %}
+    {% else %}
+      {% include "destinations/beneficiaries_tab.html" %}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block modal %}
+  {% if wallet_form %}{% include "destinations/wallet_form_modal.html" with form=wallet_form %}{% endif %}
+  {% if beneficiary_form %}{% include "destinations/beneficiary_form_modal.html" with form=beneficiary_form %}{% endif %}
+  {% if remove_beneficiary %}{% include "destinations/beneficiary_remove_modal.html" %}{% endif %}
+{% endblock %}
+
+{% block scripts %}
+  {% load static %}<script src="{% static 'js/destinations.js' %}" defer></script>
+{% endblock %}

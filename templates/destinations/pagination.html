@@ -1,0 +1,5 @@
+{% load humanize %}
+<div class="table-card__foot">
+  <p class="table-card__count">Showing {{ page.object_list|length }} of {{ page.paginator.count|intcomma }} activity entries</p>
+  {% if page.paginator.num_pages > 1 %}{% include "destinations/pagination_links.html" %}{% endif %}
+</div>

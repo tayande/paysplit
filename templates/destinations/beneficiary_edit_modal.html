@@ -1,0 +1,42 @@
+{% comment %}
+  Edit Beneficiary, in the same modal style. Only the name, category and narration can change:
+  a different bank account is a different recipient, so it is added as a new beneficiary (PRD FR-12).
+{% endcomment %}
+<div class="overlay overlay--app">
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="edit-beneficiary-title">
+    <header class="sheet__header">
+      <h2 class="sheet__title" id="edit-beneficiary-title">Edit Beneficiary</h2>
+      <a class="sheet__close" href="{% url 'destinations:beneficiary_detail' beneficiary.pk %}" aria-label="Close">{% include "partials/icon_close.html" %}</a>
+    </header>
+    <form method="post" action="{% url 'destinations:beneficiary_edit' beneficiary.pk %}" novalidate>
+      {% csrf_token %}
+      <div class="sheet__body">
+        <div class="field">
+          <label class="field__label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+          <input type="text" name="name" id="{{ form.name.id_for_label }}" value="{{ form.name.value|default:'' }}" maxlength="100" required {% if form.name.errors %}aria-invalid="true"{% endif %} autofocus>
+          {% for error in form.name.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+        </div>
+        <div class="field">
+          <label class="field__label" for="{{ form.category.id_for_label }}">{{ form.category.label }}</label>
+          <div class="select">
+            <select name="category" id="{{ form.category.id_for_label }}">
+              {% for value, label in form.fields.category.choices %}
+                <option value="{{ value }}" {% if form.category.value == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <span class="select__arrow">{% include "partials/icons/arrow-down.html" with size=24 %}</span>
+          </div>
+        </div>
+        <div class="field sheet__wide">
+          <label class="field__label" for="{{ form.narration.id_for_label }}">{{ form.narration.label }}</label>
+          <input type="text" name="narration" id="{{ form.narration.id_for_label }}" value="{{ form.narration.value|default:'' }}" maxlength="100" placeholder="e.g., payment for rent">
+        </div>
+        <p class="sheet__note sheet__wide">Bank: {{ beneficiary.bank_name }}, {{ beneficiary.masked_account_number }} ({{ beneficiary.account_name }}). To pay a different account, add it as a new beneficiary.</p>
+      </div>
+      <div class="sheet__actions">
+        <a class="sheet__btn sheet__btn--secondary" href="{% url 'destinations:beneficiary_detail' beneficiary.pk %}">Cancel</a>
+        <button class="sheet__btn sheet__btn--primary" type="submit">Save Changes</button>
+      </div>
+    </form>
+  </section>
+</div>

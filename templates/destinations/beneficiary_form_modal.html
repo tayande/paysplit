@@ -1,0 +1,69 @@
+{% comment %}
+  Add Recipient/Beneficiary (Figma "Modal-1"). Choosing a bank and typing 10 digits checks the account
+  and shows the bank's account name in green, as in the design. The server checks it again on Save.
+  Beneficiary Name is not in Figma; the PRD requires it (FR-12), so it defaults to the bank's name.
+{% endcomment %}
+<div class="overlay overlay--app">
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="beneficiary-modal-title">
+    <header class="sheet__header">
+      <h2 class="sheet__title" id="beneficiary-modal-title">Add Recipient/Beneficiary</h2>
+      <a class="sheet__close" href="{% url 'destinations:list' %}?tab=beneficiary" aria-label="Close">{% include "partials/icon_close.html" %}</a>
+    </header>
+
+    <form method="post" action="{% url 'destinations:beneficiary_create' %}" novalidate data-lookup-url="{% url 'destinations:account_lookup' %}">
+      {% csrf_token %}
+      {% for error in form.non_field_errors %}<p class="field__error sheet__error" role="alert">{{ error }}</p>{% endfor %}
+      {% if not form.banks %}<p class="field__error sheet__error" role="alert">The bank list could not be loaded right now. Please try again in a moment.</p>{% endif %}
+
+      <div class="sheet__body">
+        <div class="field sheet__wide">
+          <label class="field__label" for="{{ form.bank_code.id_for_label }}">{{ form.bank_code.label }}</label>
+          <div class="select">
+            <select name="bank_code" id="{{ form.bank_code.id_for_label }}" required data-bank-select {% if form.bank_code.errors %}aria-invalid="true"{% endif %}>
+              {% for value, label in form.fields.bank_code.choices %}
+                <option value="{{ value }}" {% if form.bank_code.value == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <span class="select__arrow">{% include "partials/icons/arrow-down.html" with size=24 %}</span>
+          </div>
+          {% for error in form.bank_code.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="{{ form.account_number.id_for_label }}">{{ form.account_number.label }}</label>
+          <input type="text" name="account_number" id="{{ form.account_number.id_for_label }}" value="{{ form.account_number.value|default:'' }}" inputmode="numeric" maxlength="10" placeholder="e.g 1234567898" required autocomplete="off" data-account-number {% if form.account_number.errors %}aria-invalid="true"{% endif %}>
+          {% for error in form.account_number.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+          <p class="lookup" data-lookup aria-live="polite" hidden></p>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="{{ form.category.id_for_label }}">{{ form.category.label }}</label>
+          <div class="select">
+            <select name="category" id="{{ form.category.id_for_label }}">
+              {% for value, label in form.fields.category.choices %}
+                <option value="{{ value }}" {% if form.category.value == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <span class="select__arrow">{% include "partials/icons/arrow-down.html" with size=24 %}</span>
+          </div>
+        </div>
+
+        <div class="field sheet__wide">
+          <label class="field__label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+          <input type="text" name="name" id="{{ form.name.id_for_label }}" value="{{ form.name.value|default:'' }}" maxlength="100" placeholder="Filled in from the bank; you can change it" data-beneficiary-name>
+        </div>
+
+        <div class="field sheet__wide">
+          <label class="field__label" for="{{ form.narration.id_for_label }}">{{ form.narration.label }}</label>
+          <input type="text" name="narration" id="{{ form.narration.id_for_label }}" value="{{ form.narration.value|default:'' }}" maxlength="100" placeholder="e.g., payment for rent">
+        </div>
+      </div>
+
+      <div class="sheet__actions">
+        <button class="sheet__btn sheet__btn--secondary" type="submit" name="action" value="save">Save</button>
+        <button class="sheet__btn sheet__btn--primary" type="submit" name="action" value="create_rule">Create Rule</button>
+      </div>
+    </form>
+  </section>
+</div>
+<template data-tick>{% include "partials/icons/tick-circle.html" with size=20 %}</template>

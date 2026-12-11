@@ -1,0 +1,69 @@
+{% comment %}Beneficiary tab (Figma "Destinations-2"): saved recipients with search and the All / Active / Paused filter.{% endcomment %}
+{% load humanize %}
+<section class="table-card table-card--first" aria-labelledby="beneficiary-title">
+  <div class="table-card__tools">
+    <h2 class="table-card__title" id="beneficiary-title">All Beneficiary</h2>
+    <form class="table-card__filters" method="get" action="{% url 'destinations:list' %}">
+      <input type="hidden" name="tab" value="beneficiary">
+      <label class="search-box">
+        <span class="visually-hidden">Search beneficiaries</span>
+        {% include "partials/icons/search.html" with size=20 %}
+        <input type="search" name="q" value="{{ search }}" placeholder="Search">
+      </label>
+      <div class="segmented" role="group" aria-label="Filter by split rule status">
+        {% for value, label in rule_filters %}
+          <button class="segmented__item {% if rule_filter == value %}is-active{% endif %}" type="submit" name="rule" value="{{ value }}" aria-pressed="{% if rule_filter == value %}true{% else %}false{% endif %}">{{ label }}</button>
+        {% endfor %}
+      </div>
+    </form>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      {# Column widths follow the Figma table: 306 / 231 / 206 / 203 / 250 / rest #}
+      <colgroup>
+        <col style="width: 22.6%"><col style="width: 17.1%"><col style="width: 15.2%"><col style="width: 15%"><col style="width: 18.5%"><col>
+      </colgroup>
+      <thead>
+        <tr>
+          <th scope="col">Recipient / Entity</th>
+          <th scope="col">Bank Name</th>
+          <th scope="col">Account Number</th>
+          <th scope="col">Category</th>
+          <th scope="col">Next split</th>
+          <th scope="col" class="data-table__right">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for beneficiary in page.object_list %}
+          <tr>
+            <td>{{ beneficiary.name }}</td>
+            <td>{{ beneficiary.bank_name }}</td>
+            <td>{{ beneficiary.masked_account_number }}</td>
+            <td><span class="chip">{{ beneficiary.get_category_display }}</span></td>
+            {# The next split date comes from the beneficiary's split rule, which does not exist yet #}
+            <td class="data-table__muted">No rule yet</td>
+            <td class="data-table__right">
+              <span class="row-actions">
+                <a href="{% url 'destinations:beneficiary_detail' beneficiary.pk %}" aria-label="View {{ beneficiary.name }}">{% include "partials/icons/eye-open.html" with size=20 %}</a>
+                <a href="{% url 'destinations:beneficiary_edit' beneficiary.pk %}" aria-label="Edit {{ beneficiary.name }}">{% include "partials/icons/edit-square.html" with size=20 %}</a>
+                <a class="row-actions__danger" href="{% url 'destinations:beneficiary_remove' beneficiary.pk %}" aria-label="Remove {{ beneficiary.name }}">{% include "partials/icons/trash.html" with size=20 %}</a>
+              </span>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td class="data-table__empty" colspan="6">
+              {% if search %}No beneficiaries match this search.{% elif rule_filter != "all" %}No beneficiaries have {{ rule_filter }} split rules yet.{% else %}No beneficiaries yet. Add the people or businesses part of your salary goes to, such as rent or family support.{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="table-card__foot">
+    <p class="table-card__count">Showing {{ page.object_list|length }} of {{ page.paginator.count|intcomma }} beneficiaries</p>
+    {% if page.paginator.num_pages > 1 %}{% include "destinations/pagination_links.html" %}{% endif %}
+  </div>
+</section>

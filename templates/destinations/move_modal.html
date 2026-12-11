@@ -1,0 +1,46 @@
+{% comment %}
+  Move to Salary Account (PRD FR-11). Not in Figma, so it uses the Create New Wallet modal style.
+  Step 1 asks for the amount; step 2 shows source, destination, amount and fee before confirming.
+  The reference made on step 2 is sent with Confirm, so a double-click moves the money once.
+{% endcomment %}
+{% load money %}
+<div class="overlay overlay--app">
+  <section class="sheet sheet--narrow" role="dialog" aria-modal="true" aria-labelledby="move-modal-title">
+    <header class="sheet__header">
+      <h2 class="sheet__title" id="move-modal-title">{% if move_step == "review" %}Confirm Move{% else %}Move to Salary Account{% endif %}</h2>
+      <a class="sheet__close" href="{% url 'destinations:wallet_detail' wallet.pk %}" aria-label="Close">{% include "partials/icon_close.html" %}</a>
+    </header>
+
+    <form method="post" action="{% url 'destinations:wallet_move' wallet.pk %}" novalidate>
+      {% csrf_token %}
+      {% if move_step == "review" %}
+        <input type="hidden" name="amount" value="{{ move_form.amount.value }}">
+        <input type="hidden" name="reference" value="{{ move_form.reference.value }}">
+        <dl class="review">
+          <div><dt>From</dt><dd>{{ wallet.name }} (wallet)</dd></div>
+          <div><dt>To</dt><dd>Your PaySplit salary account</dd></div>
+          <div><dt>Amount</dt><dd class="review__amount">{{ move_form.cleaned_data.amount|naira }}</dd></div>
+          <div><dt>Fee</dt><dd>₦0 (a move inside PaySplit has no fee)</dd></div>
+          <div><dt>Wallet balance after</dt><dd>{{ balance_after|naira }}</dd></div>
+        </dl>
+        <div class="sheet__actions">
+          <a class="sheet__btn sheet__btn--secondary" href="{% url 'destinations:wallet_move' wallet.pk %}">Back</a>
+          <button class="sheet__btn sheet__btn--primary" type="submit" name="action" value="confirm">Confirm Move</button>
+        </div>
+      {% else %}
+        <div class="sheet__body sheet__body--single">
+          <p class="sheet__note">Available in {{ wallet.name }}: <strong>{{ available|naira }}</strong></p>
+          <div class="field">
+            <label class="field__label" for="{{ move_form.amount.id_for_label }}">{{ move_form.amount.label }}</label>
+            <input type="text" name="amount" id="{{ move_form.amount.id_for_label }}" value="{{ move_form.amount.value|default:'' }}" inputmode="decimal" placeholder="e.g ₦50,000" required {% if move_form.amount.errors %}aria-invalid="true"{% endif %} autofocus>
+            {% for error in move_form.amount.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+          </div>
+        </div>
+        <div class="sheet__actions">
+          <a class="sheet__btn sheet__btn--secondary" href="{% url 'destinations:wallet_detail' wallet.pk %}">Cancel</a>
+          <button class="sheet__btn sheet__btn--primary" type="submit" name="action" value="review">Continue</button>
+        </div>
+      {% endif %}
+    </form>
+  </section>
+</div>

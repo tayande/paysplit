@@ -35,9 +35,12 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.humanize",
     "rest_framework",
     "accounts",
     "ledger",
+    "destinations",
+    "payments",
 ]
 
 MIDDLEWARE = [
@@ -131,5 +134,9 @@ EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.conso
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "PaySplit <no-reply@paysplit.local>")
 
 # Squad (payments)
+# Payments: HePaid (the gateway provided for PaySplit), test mode
+HEPAID_SECRET_KEY = os.environ.get("HEPAID_SECRET_KEY", "")
+HEPAID_BASE_URL = os.environ.get("HEPAID_BASE_URL", "https://hepaid-be-dev-14573850302.europe-west1.run.app/v1")
+
 SQUAD_SECRET_KEY = os.environ.get("SQUAD_SECRET_KEY", "")
 SQUAD_BASE_URL = os.environ.get("SQUAD_BASE_URL", "https://sandbox-api-d.squadco.com")
