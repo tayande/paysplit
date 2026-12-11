@@ -1,3 +1,4 @@
+import phonenumbers
 from django import forms
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 from django.contrib.auth.password_validation import validate_password
@@ -92,3 +93,51 @@ class LoginForm(forms.Form):
         widget=forms.PasswordInput(attrs={"placeholder": "Enter your password", "autocomplete": "current-password"}),
     )
     remember = forms.BooleanField(label="Remember for 30 days", required=False)
+
+# ---------- Onboarding ----------
+
+# Countries offered on Profile Basics, with their dialling codes. Nigeria uses the BVN/NIN path;
+# the others use the international identity path (PRD 6.1, FR-03, FR-04).
+SUPPORTED_COUNTRIES = [
+    ("NG", "Nigeria", "+234"),
+    ("GH", "Ghana", "+233"),
+    ("KE", "Kenya", "+254"),
+    ("ZA", "South Africa", "+27"),
+    ("GB", "United Kingdom", "+44"),
+    ("US", "United States", "+1"),
+    ("CA", "Canada", "+1"),
+]
+DIAL_CODES = {code: dial for code, _, dial in SUPPORTED_COUNTRIES}
+
+
+class ProfileBasicsForm(forms.Form):
+    """Profile Basics (PRD FR-03): country and a phone number that is valid for that country."""
+
+    country = forms.ChoiceField(label="Country", choices=[(code, name) for code, name, _ in SUPPORTED_COUNTRIES])
+    phone_number = forms.CharField(
+        label="Mobile Phone Number",
+        max_length=20,
+        widget=forms.TextInput(attrs={"placeholder": "803 456 7890", "inputmode": "tel", "autocomplete": "tel-national"}),
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        country = cleaned.get("country")
+        typed = cleaned.get("phone_number", "")
+        if not country or not typed:
+            return cleaned
+        try:
+            number = phonenumbers.parse(typed, country)
+        except phonenumbers.NumberParseException:
+            number = None
+        valid = (
+            number is not None
+            and phonenumbers.is_valid_number(number)
+            and phonenumbers.region_code_for_number(number) == country
+        )
+        if not valid:
+            self.add_error("phone_number", "Enter a valid mobile number for the country you selected.")
+            return cleaned
+        # Stored in one standard format, e.g. +2348034567890
+        cleaned["phone_number"] = phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164)
+        return cleaned

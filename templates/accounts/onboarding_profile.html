@@ -1,0 +1,42 @@
+{% extends "accounts/onboarding_base.html" %}
+{% comment %}Step 1, Profile Basics (PRD FR-03). Choosing a country updates the dialling code beside the phone box.{% endcomment %}
+
+{% block step_body %}
+<form class="onboarding__form" method="post" novalidate>
+  {% csrf_token %}
+  <div class="onboarding__intro">
+    <h2 class="onboarding__title">Profile Basics</h2>
+    <p class="onboarding__subtitle">Select your operating region and default currency for salary processing.</p>
+  </div>
+
+  <div class="onboarding__fields">
+    <div class="field">
+      <label class="field__label" for="id_country">Country</label>
+      <div class="select">
+        <select name="country" id="id_country" data-country-select>
+          {% for code, name, dial in countries %}
+            <option value="{{ code }}" data-dial="{{ dial }}" {% if form.country.value == code %}selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </select>
+        <span class="select__arrow">{% include "partials/icons/arrow-down.html" with size=24 %}</span>
+      </div>
+      {% for error in form.country.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="id_phone_number">Mobile Phone Number</label>
+      <div class="phone-input {% if form.phone_number.errors %}is-invalid{% endif %}">
+        <span class="phone-input__code" data-dial-code aria-hidden="true">{{ dial_code }}</span>
+        <input type="tel" name="phone_number" id="id_phone_number" value="{{ form.phone_number.value|default:'' }}" maxlength="20" placeholder="803 456 7890" inputmode="tel" autocomplete="tel-national" required {% if form.phone_number.errors %}aria-invalid="true" aria-describedby="phone-error"{% endif %}>
+      </div>
+      {% for error in form.phone_number.errors %}<p class="field__error" id="phone-error">{{ error }}</p>{% endfor %}
+    </div>
+  </div>
+
+  <button class="onboarding__submit" type="submit">Continue</button>
+</form>
+{% endblock %}
+
+{% block scripts %}
+  {% load static %}<script src="{% static 'js/onboarding.js' %}" defer></script>
+{% endblock %}

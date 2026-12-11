@@ -11,7 +11,7 @@
   {% include "partials/logo.html" %}
 
   <nav class="app-nav" aria-label="Main">
-    <a class="app-nav__link" href="{% url 'accounts:welcome' %}">Dashboard</a>
+    <a class="app-nav__link {% block nav_dashboard %}{% endblock %}" href="{% url 'accounts:welcome' %}">Dashboard</a>
     {# Transactions and Split Rules pages are not built yet, so they are shown but not clickable #}
     <span class="app-nav__link app-nav__link--soon" aria-disabled="true" title="Coming soon">Transactions</span>
     <a class="app-nav__link {% block nav_destinations %}{% endblock %}" href="{% url 'destinations:list' %}">Destination</a>
@@ -33,4 +33,14 @@
     </details>
   </div>
 </header>
+{# PRD FR-02: until identity verification is approved, every app page shows what is left and where to go #}
+{% block setup_prompt %}
+  {% if not request.user.is_kyc_approved %}
+    <div class="setup-prompt" role="status">
+      <p>{% if not request.user.phone_number %}Finish your profile and identity verification{% else %}Complete your identity verification{% endif %} to start receiving and moving money.</p>
+      <a href="{% url 'accounts:onboarding_profile' %}">Continue setup</a>
+    </div>
+  {% endif %}
 {% endblock %}
+{% endblock %}
+
