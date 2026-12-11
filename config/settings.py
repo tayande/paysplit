@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "notifications",
     "transactions",
     "dashboard",
+    "staff",
 ]
 
 MIDDLEWARE = [

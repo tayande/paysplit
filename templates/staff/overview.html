@@ -1,0 +1,125 @@
+{% extends "staff/staff_base.html" %}
+{% load money humanize %}
+{% comment %}Overview (Figma "Admin Dashboard"): four totals, the newest users and the newest salary payments.{% endcomment %}
+
+{% block title %}Staff overview{% endblock %}
+{% block nav_overview %}is-active{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page__head">
+    <h1 class="page__title">Hello, {{ request.user.first_name }}</h1>
+    <p class="staff-date"><strong>{% now "l" %},</strong> {% now "F jS, Y" %}</p>
+  </div>
+
+  {% include "partials/messages.html" %}
+
+  <section class="staff-cards staff-cards--four" aria-label="Totals">
+    <a class="metric-card" href="{% url 'staff:users' %}">
+      <span class="metric-card__head">Total Users {% include "partials/icons/chevron-right.html" with size=20 %}</span>
+      <span class="metric-card__value">{{ numbers.total|intcomma }}</span>
+      <span class="metric-card__foot"><span>Enrolled Employees</span><span class="table-link">Browse/view all</span></span>
+    </a>
+    <a class="metric-card" href="{% url 'staff:users' %}?kyc=verified">
+      <span class="metric-card__head">Verified Users {% include "partials/icons/chevron-right.html" with size=20 %}</span>
+      <span class="metric-card__value">{{ numbers.verified|intcomma }}</span>
+      <span class="metric-card__foot"><span>{{ numbers.rate }}% verification rate</span></span>
+    </a>
+    <a class="metric-card" href="{% url 'staff:users' %}?kyc=unverified">
+      <span class="metric-card__head">Pending Verification {% include "partials/icons/chevron-right.html" with size=20 %}</span>
+      <span class="metric-card__value">{{ numbers.pending|intcomma }}</span>
+      <span class="metric-card__foot"><span>Pending compliance ID review</span></span>
+    </a>
+    <a class="metric-card" href="#payments-title">
+      <span class="metric-card__head">Total Salary Paid {% include "partials/icons/chevron-right.html" with size=20 %}</span>
+      <span class="metric-card__value">{{ numbers.salary_paid|naira }}</span>
+      <span class="metric-card__foot"><span>disbursed to {{ numbers.paid_people }} employee{{ numbers.paid_people|pluralize }}</span></span>
+    </a>
+  </section>
+
+  <section class="panel staff-two">
+    <section class="table-card table-card--first" aria-labelledby="users-title">
+      <form class="table-card__tools" method="get">
+        <h2 class="table-card__title" id="users-title">Recent Users</h2>
+        <input type="hidden" name="pq" value="{{ pay_search }}">
+        <label class="search-box">
+          <span class="visually-hidden">Search users</span>
+          {% include "partials/icons/search.html" with size=20 %}
+          <input type="search" name="uq" value="{{ user_search }}" placeholder="Search">
+        </label>
+      </form>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Employee</th>
+              <th scope="col">Joined</th>
+              <th scope="col">Verification</th>
+              <th scope="col" class="data-table__right">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for member in recent_users %}
+              <tr>
+                <td><span class="person"><strong>{{ member.get_full_name }}</strong><small>{{ member.email }}</small></span></td>
+                <td>{{ member.date_joined|date:"M j, Y" }}</td>
+                <td>{% include "staff/kyc_badge.html" with user=member %}</td>
+                <td class="data-table__right"><a class="row-chevron" href="{% url 'staff:user_detail' member.pk %}" aria-label="View {{ member.get_full_name }}">{% include "partials/icons/eye-open.html" with size=18 %}</a></td>
+              </tr>
+            {% empty %}
+              <tr><td class="data-table__empty" colspan="4">{% if user_search %}No users match.{% else %}No users yet.{% endif %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-card__foot">
+        <p class="table-card__count">Showing {{ recent_users|length }} of {{ user_total|intcomma }} user{{ user_total|pluralize }}</p>
+        <a class="table-link" href="{% url 'staff:users' %}">View Full List {% include "partials/icons/chevron-right.html" with size=16 %}</a>
+      </div>
+    </section>
+
+    <section class="table-card table-card--first" aria-labelledby="payments-title">
+      <form class="table-card__tools" method="get">
+        <h2 class="table-card__title" id="payments-title">Salary Payments</h2>
+        <input type="hidden" name="uq" value="{{ user_search }}">
+        <label class="search-box">
+          <span class="visually-hidden">Search payments by employee</span>
+          {% include "partials/icons/search.html" with size=20 %}
+          <input type="search" name="pq" value="{{ pay_search }}" placeholder="Search">
+        </label>
+      </form>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Employee</th>
+              <th scope="col">Pay ID</th>
+              <th scope="col">Status</th>
+              <th scope="col">Amount</th>
+              <th scope="col" class="data-table__right">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for credit in payments %}
+              {% with member=credit.salary_account.user %}
+              <tr>
+                <td><span class="person"><strong>{{ member.get_full_name }}</strong><small>{{ member.email }}</small></span></td>
+                <td>{{ credit.ledger_transaction.reference }}</td>
+                <td>{% if credit.is_simulated %}<span class="badge badge--info">Simulated</span>{% else %}<span class="badge badge--success">Completed</span>{% endif %}</td>
+                <td class="amount amount--out">{{ credit.amount_kobo|naira }}</td>
+                <td class="data-table__right"><a class="row-chevron" href="{% url 'staff:user_detail' member.pk %}" aria-label="View {{ member.get_full_name }}">{% include "partials/icons/chevron-right.html" with size=18 %}</a></td>
+              </tr>
+              {% endwith %}
+            {% empty %}
+              <tr><td class="data-table__empty" colspan="5">{% if pay_search %}No payments match.{% else %}No salary payments yet.{% endif %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-card__foot">
+        <p class="table-card__count">Showing {{ payments|length }} of {{ payment_total|intcomma }} payment{{ payment_total|pluralize }}</p>
+      </div>
+    </section>
+  </section>
+</div>
+{% endblock %}

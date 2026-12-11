@@ -1,0 +1,19 @@
+{% load money %}
+<table class="data-table">
+  <thead>
+    <tr><th scope="col">Reference</th><th scope="col">Wallet</th><th scope="col">Description</th><th scope="col">Date</th><th scope="col">Amount</th></tr>
+  </thead>
+  <tbody>
+    {% for entry in rows %}
+      <tr>
+        <td>{{ entry.transaction.reference }}</td>
+        <td>{{ entry.account.wallet.name }}</td>
+        <td>{{ entry.transaction.description }}</td>
+        <td>{{ entry.transaction.created_at|date:"M j, Y" }} | {{ entry.transaction.created_at|date:"g:iA" }}</td>
+        <td class="amount {% if entry.amount_kobo > 0 %}amount--in{% else %}amount--out{% endif %}">{% if entry.amount_kobo > 0 %}+{{ entry.amount_kobo|naira }}{% else %}-{{ entry.amount_kobo|naira|slice:"1:" }}{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td class="data-table__empty" colspan="5">No wallet activity{% if search or filter != "all" %} matches{% else %} yet{% endif %}.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>

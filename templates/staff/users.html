@@ -1,0 +1,108 @@
+{% extends "staff/staff_base.html" %}
+{% load money humanize %}
+{% comment %}Manage Users (Figma "Manage Users"): totals, then every user with KYC, salary account and Pay salary.{% endcomment %}
+
+{% block title %}Manage Users{% endblock %}
+{% block nav_users %}is-active{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page__head">
+    <h1 class="page__title">Users</h1>
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="{% url 'staff:overview' %}">Dashboard</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+      <span aria-current="page">Manage Users</span>
+    </nav>
+  </div>
+
+  {% include "partials/messages.html" %}
+
+  <section class="staff-cards staff-cards--three" aria-label="Totals">
+    <a class="metric-card" href="?kyc=all">
+      <span class="metric-card__head">Total Users {% include "partials/icons/chevron-right.html" with size=20 %}</span>
+      <span class="metric-card__value">{{ numbers.total|intcomma }}</span>
+      <span class="metric-card__foot"><span>Enrolled Employees</span></span>
+    </a>
+    <a class="metric-card" href="?kyc=verified">
+      <span class="metric-card__head">Verified Users {% include "partials/icons/chevron-right.html" with size=20 %}</span>
+      <span class="metric-card__value">{{ numbers.verified|intcomma }}</span>
+      <span class="metric-card__foot"><span>{{ numbers.rate }}% verification rate</span></span>
+    </a>
+    <a class="metric-card" href="?kyc=unverified">
+      <span class="metric-card__head">Pending Verification {% include "partials/icons/chevron-right.html" with size=20 %}</span>
+      <span class="metric-card__value">{{ numbers.pending|intcomma }}</span>
+      <span class="metric-card__foot"><span>Pending compliance ID review</span></span>
+    </a>
+  </section>
+
+  <section class="panel">
+    <section class="table-card table-card--first" aria-labelledby="all-users-title">
+      <form class="table-card__tools" method="get" action="{% url 'staff:users' %}">
+        <h2 class="table-card__title" id="all-users-title">All Users</h2>
+        <div class="table-card__filters">
+          <label class="search-box">
+            <span class="visually-hidden">Search users</span>
+            {% include "partials/icons/search.html" with size=20 %}
+            <input type="search" name="q" value="{{ search }}" placeholder="Search">
+          </label>
+          <div class="segmented" role="group" aria-label="Filter by verification">
+            <button class="segmented__item {% if kyc == 'all' %}is-active{% endif %}" type="submit" name="kyc" value="all">All</button>
+            <button class="segmented__item {% if kyc == 'verified' %}is-active{% endif %}" type="submit" name="kyc" value="verified">Verified</button>
+            <button class="segmented__item {% if kyc == 'unverified' %}is-active{% endif %}" type="submit" name="kyc" value="unverified">Unverified</button>
+          </div>
+        </div>
+      </form>
+      <div class="table-wrap">
+        <table class="data-table data-table--users">
+          <thead>
+            <tr>
+              <th scope="col">Employee</th>
+              <th scope="col">Country</th>
+              <th scope="col">Date Joined</th>
+              <th scope="col">KYC Verification</th>
+              <th scope="col">Salary Account</th>
+              <th scope="col">Total Amount paid</th>
+              <th scope="col">Pay date</th>
+              <th scope="col">Salary Amount</th>
+              <th scope="col" class="data-table__right">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              {% with member=row.user account=row.account %}
+              <tr>
+                <td><span class="person"><strong>{{ member.get_full_name }}</strong><small>{{ member.email }}</small></span></td>
+                <td>{{ row.country|default:"-" }}</td>
+                <td>{{ member.date_joined|date:"M j, Y" }} | {{ member.date_joined|date:"g:iA" }}</td>
+                <td><span class="person">{% include "staff/kyc_badge.html" with user=member %}{% with latest=member.kyc_verifications.first %}{% if latest %}<small>{{ latest.get_id_type_display }} + Biometrics ID</small>{% endif %}{% endwith %}</span></td>
+                <td>{% if account.status == "active" %}<span class="person"><span>{{ account.bank_name }} / PaySplit</span><small>******{{ account.account_number|slice:"-4:" }} NGN</small></span>{% else %}<span class="data-table__muted">None yet</span>{% endif %}</td>
+                <td class="amount">{{ row.total_paid|naira }}</td>
+                <td>{{ row.payday|default:"-" }}</td>
+                <td class="amount">{% if member.expected_salary_kobo %}{{ member.expected_salary_kobo|naira }}{% else %}-{% endif %}</td>
+                <td class="data-table__right">
+                  <span class="row-actions">
+                    {% if row.paid %}<span class="paid-label">Paid</span>{% elif row.can_pay %}<a class="pay-btn" href="{% url 'staff:pay_salary' member.pk %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">Pay salary</a>{% endif %}
+                    <a href="{% url 'staff:user_detail' member.pk %}" aria-label="View {{ member.get_full_name }}" title="View">{% include "partials/icons/eye-open.html" with size=20 %}</a>
+                  </span>
+                </td>
+              </tr>
+              {% endwith %}
+            {% empty %}
+              <tr><td class="data-table__empty" colspan="9">{% if search or kyc != "all" %}No users match.{% else %}No users yet.{% endif %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-card__foot">
+        <p class="table-card__count">Showing {{ rows|length }} of {{ page.paginator.count|intcomma }} user{{ page.paginator.count|pluralize }}</p>
+        {% if page.paginator.num_pages > 1 %}{% include "destinations/pagination_links.html" %}{% endif %}
+      </div>
+    </section>
+  </section>
+</div>
+{% endblock %}
+
+{% block modal %}
+  {% if pay_user %}{% include "staff/pay_salary_modal.html" %}{% endif %}
+{% endblock %}

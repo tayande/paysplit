@@ -1,0 +1,58 @@
+{% load money %}
+{% comment %}Profile & Verification: masked identifiers only. The full BVN/NIN and the selfie are never stored.{% endcomment %}
+<div class="member-profile">
+  <div class="member-profile__col">
+    <section class="partition">
+      <div class="partition__head"><h2 class="partition__title">Account Details</h2></div>
+      <div class="partition__card">
+        {% if account.status == "active" %}
+          <p class="profile-pop__label">Account Number:</p>
+          <p class="profile-pop__number">{{ account.account_number }}</p>
+          <p class="profile-pop__label">Account Name:</p>
+          <p class="profile-pop__value">{{ account.account_name|default:member.get_full_name }}</p>
+          <p class="profile-pop__label">Bank Name:</p>
+          <p class="profile-pop__value">{{ account.bank_name }} / PaySplit</p>
+        {% elif account %}
+          <p class="profile-pop__note">Salary account not open ({{ account.get_status_display }}){% if account.failure_reason %}: {{ account.failure_reason }}{% endif %}</p>
+        {% else %}
+          <p class="profile-pop__note">No salary account yet. It opens when identity verification is approved.</p>
+        {% endif %}
+      </div>
+    </section>
+    <section class="partition">
+      <div class="partition__head"><h2 class="partition__title">Other Details</h2></div>
+      <div class="partition__card">
+        <p class="profile-pop__label">Employer:</p>
+        <p class="profile-pop__value">{{ member.employer|default:"-" }}</p>
+        <p class="profile-pop__label">Salary Amount:</p>
+        <p class="profile-pop__value">{% if member.expected_salary_kobo %}{{ member.expected_salary_kobo|naira }}{% else %}-{% endif %}</p>
+        <p class="profile-pop__label">Phone Number:</p>
+        <p class="profile-pop__value">{% if member.phone_number %}{{ member.phone_number|slice:":7" }} ••• {{ member.phone_number|slice:"-4:" }}{% else %}-{% endif %}</p>
+        {% with latest=verifications|first %}
+          <p class="profile-pop__label">Government ID / BVN / NIN:</p>
+          <p class="profile-pop__value">{% if latest %}{{ latest.get_id_type_display }} {{ latest.id_number_masked }}{% else %}-{% endif %}</p>
+        {% endwith %}
+      </div>
+    </section>
+  </div>
+  <section class="partition member-profile__wide">
+    <div class="partition__head"><h2 class="partition__title">Verification</h2></div>
+    <div class="partition__card">
+      {% for check in verifications %}
+        <div class="check-row">
+          <div><p class="check-row__title">Biometric Selfie</p><p class="check-row__date">Submitted: {{ check.updated_at|date:"Y-m-d" }}</p></div>
+          <div class="check-row__right">
+            <span class="badge {% if check.status == 'approved' %}badge--success{% elif check.status == 'rejected' %}badge--danger{% else %}badge--warning{% endif %}">{{ check.get_status_display }}</span>
+            {% if check.liveness_score is not None %}<small>by: Dojah liveness {{ check.liveness_score|floatformat:0 }}, match {{ check.match_confidence|floatformat:0 }}</small>{% endif %}
+          </div>
+        </div>
+        <div class="check-row">
+          <div><p class="check-row__title">{{ check.get_id_type_display }} {{ check.id_number_masked }}</p><p class="check-row__date">Submitted: {{ check.created_at|date:"Y-m-d" }}</p></div>
+          <div class="check-row__right"><span class="badge {% if check.status == 'approved' %}badge--success{% elif check.status == 'rejected' %}badge--danger{% else %}badge--warning{% endif %}">{% if check.status == "approved" %}Approved{% else %}{{ check.get_status_display }}{% endif %}</span>{% if check.failure_reason %}<small>{{ check.failure_reason }}</small>{% endif %}</div>
+        </div>
+      {% empty %}
+        <p class="profile-pop__note">No identity verification yet.</p>
+      {% endfor %}
+    </div>
+  </section>
+</div>

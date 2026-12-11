@@ -1,0 +1,35 @@
+{% load money %}
+{% comment %}
+  Pay salary (sandbox). Not drawn in Figma (only the dimmed page behind it), so it uses the app's pop-up style.
+  The salary is recorded like a real payment and split by the user's rules; refused with live keys.
+{% endcomment %}
+<div class="overlay overlay--app">
+  <section class="sheet sheet--narrow" role="dialog" aria-modal="true" aria-labelledby="pay-title">
+    <header class="sheet__header sheet__header--subtitle">
+      <h2 class="sheet__title" id="pay-title">Pay salary</h2>
+      <p class="sheet__subtitle">Sandbox payment to {{ pay_user.get_full_name }}</p>
+      <a class="sheet__close" href="{% url 'staff:users' %}" aria-label="Close">{% include "partials/icon_close.html" %}</a>
+    </header>
+    <form method="post" action="{% url 'staff:pay_salary' pay_user.pk %}" novalidate>
+      {% csrf_token %}
+      <div class="sheet__body sheet__body--single">
+        <dl class="receipt__rows pay-summary">
+          <div><dt>Employee</dt><dd>{{ pay_user.get_full_name }} ({{ pay_user.email }})</dd></div>
+          <div><dt>Salary account</dt><dd>{% if pay_account %}{{ pay_account.bank_name }} {{ pay_account.account_number }}{% else %}None{% endif %}</dd></div>
+          <div><dt>Employer</dt><dd>{{ pay_user.employer|default:"-" }}</dd></div>
+        </dl>
+        <div class="field">
+          <label class="field__label" for="id_amount">{{ pay_form.amount.label }}</label>
+          <input type="text" name="amount" id="id_amount" value="{{ pay_form.amount.value|default:'' }}" inputmode="decimal" placeholder="e.g ₦250,000" {% if pay_form.amount.errors %}aria-invalid="true"{% endif %} autofocus>
+          {% for error in pay_form.amount.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+          <p class="field__hint">Starts at the employee's expected salary. It is split by their active rules as soon as it is recorded.</p>
+        </div>
+        {% if already_paid %}<p class="field__error" role="status">This employee has already been paid this month. Paying again records a second salary.</p>{% endif %}
+      </div>
+      <div class="sheet__actions">
+        <a class="sheet__btn sheet__btn--secondary" href="{% url 'staff:users' %}">Cancel</a>
+        <button class="sheet__btn sheet__btn--primary" type="submit">Pay salary</button>
+      </div>
+    </form>
+  </section>
+</div>

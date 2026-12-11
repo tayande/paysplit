@@ -1,0 +1,212 @@
+from datetime import timedelta
+from decimal import Decimal
+
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from accounts.models import User
+from destinations.services import create_wallet
+from destinations.services import wallet_balance
+from kyc.models import KycVerification
+from payments.models import SalaryAccount, SalaryCredit
+from splits.models import SplitRule
+
+from . import services
+from .models import AuditLog
+
+PASSWORD = "Str0ng-pass-2026"
+
+
+def make_customer(email="ada@example.com", approved=True, with_account=True):
+    user = User.objects.create_user(
+        email=email, password=PASSWORD, first_name="Ada", last_name="Obi", country="NG",
+        phone_number="+2348034567890", email_verified_at=timezone.now(),
+        kyc_status=User.KYC_APPROVED if approved else "in_progress",
+        expected_salary_kobo=250_000_00, payday_day=25,
+    )
+    if with_account:
+        SalaryAccount.objects.create(
+            user=user, provider="fake", reference=f"ref-{email}", status=SalaryAccount.ACTIVE,
+            bank_name="Wema bank", account_number="4007609167", account_name="Ada Obi",
+        )
+    return user
+
+
+class StaffTestCase(TestCase):
+    def setUp(self):
+        self.staff = User.objects.create_user(
+            email="admin@paysplit.test", password=PASSWORD, first_name="Grace", last_name="Admin",
+            is_staff=True, email_verified_at=timezone.now(),
+        )
+        self.customer = make_customer()
+
+    def sign_in_staff(self):
+        self.client.force_login(self.staff)
+
+
+class AccessTests(StaffTestCase):
+    def test_signed_out_visitors_go_to_staff_login(self):
+        response = self.client.get(reverse("staff:overview"))
+        self.assertRedirects(response, reverse("staff:login"))
+
+    def test_customers_get_not_found(self):
+        self.client.force_login(self.customer)
+        for name in ("staff:overview", "staff:users", "staff:settings"):
+            self.assertEqual(self.client.get(reverse(name)).status_code, 404)
+        self.assertEqual(self.client.get(reverse("staff:user_detail", args=[self.customer.pk])).status_code, 404)
+
+    def test_staff_cannot_open_another_staff_account_as_a_user(self):
+        self.sign_in_staff()
+        self.assertEqual(self.client.get(reverse("staff:user_detail", args=[self.staff.pk])).status_code, 404)
+
+
+class LoginTests(StaffTestCase):
+    def test_staff_can_sign_in_and_it_is_audited(self):
+        response = self.client.post(reverse("staff:login"), {"email": "admin@paysplit.test", "password": PASSWORD})
+        self.assertRedirects(response, reverse("staff:overview"))
+        self.assertTrue(AuditLog.objects.filter(actor=self.staff, action=AuditLog.LOGIN).exists())
+
+    def test_a_customer_is_refused_with_the_same_message_as_a_wrong_password(self):
+        response = self.client.post(reverse("staff:login"), {"email": "ada@example.com", "password": PASSWORD})
+        self.assertContains(response, "Incorrect email or password.")
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertTrue(AuditLog.objects.filter(action=AuditLog.LOGIN_REFUSED, details="ada@example.com").exists())
+
+    def test_wrong_password_is_refused(self):
+        response = self.client.post(reverse("staff:login"), {"email": "admin@paysplit.test", "password": "wrong"})
+        self.assertContains(response, "Incorrect email or password.")
+
+    def test_sign_out_returns_to_staff_login(self):
+        self.sign_in_staff()
+        response = self.client.post(reverse("staff:logout"))
+        self.assertRedirects(response, reverse("staff:login"))
+
+
+class OverviewTests(StaffTestCase):
+    def test_numbers_count_customers_only(self):
+        make_customer("bola@example.com", approved=False, with_account=False)
+        numbers = services.overview_numbers()
+        self.assertEqual(numbers["total"], 2)  # the staff account is not counted
+        self.assertEqual(numbers["verified"], 1)
+        self.assertEqual(numbers["pending"], 1)
+        self.assertEqual(numbers["rate"], 50)
+
+    def test_overview_page_shows_recent_users(self):
+        self.sign_in_staff()
+        response = self.client.get(reverse("staff:overview"))
+        self.assertContains(response, "Hello, Grace")
+        self.assertContains(response, "ada@example.com")
+
+
+@override_settings(PAYMENTS_SANDBOX=True)
+class PaySalaryTests(StaffTestCase):
+    def test_pay_salary_records_and_splits_it(self):
+        savings = create_wallet(self.customer, "Savings", "savings", "green")
+        SplitRule.objects.create(user=self.customer, name="Save", wallet=savings, amount_type=SplitRule.PERCENTAGE,
+                                 percent=Decimal("10"), priority=1, status=SplitRule.ACTIVE)
+        self.sign_in_staff()
+
+        response = self.client.post(reverse("staff:pay_salary", args=[self.customer.pk]), {"amount": "250,000"})
+
+        self.assertRedirects(response, reverse("staff:users"))
+        credit = SalaryCredit.objects.get(salary_account__user=self.customer)
+        self.assertTrue(credit.is_simulated)
+        self.assertEqual(credit.amount_kobo, 250_000_00)
+        self.assertEqual(wallet_balance(savings), 25_000_00)  # 10% split straight away
+        self.assertTrue(AuditLog.objects.filter(actor=self.staff, action=AuditLog.PAY_SALARY,
+                                                target_user=self.customer).exists())
+
+    def test_users_list_shows_paid_after_payment(self):
+        self.sign_in_staff()
+        self.client.post(reverse("staff:pay_salary", args=[self.customer.pk]), {"amount": "1000"})
+        response = self.client.get(reverse("staff:users"))
+        self.assertContains(response, "paid-label")
+        self.assertTrue(services.paid_this_month(self.customer))
+
+    def test_pop_up_starts_at_expected_salary(self):
+        self.sign_in_staff()
+        response = self.client.get(reverse("staff:pay_salary", args=[self.customer.pk]))
+        self.assertContains(response, 'value="250,000"')
+
+    def test_refused_without_a_salary_account(self):
+        bola = make_customer("bola@example.com", with_account=False)
+        self.sign_in_staff()
+        self.client.post(reverse("staff:pay_salary", args=[bola.pk]), {"amount": "1000"})
+        self.assertFalse(SalaryCredit.objects.exists())
+        self.assertTrue(AuditLog.objects.filter(action=AuditLog.PAY_SALARY_REFUSED, target_user=bola).exists())
+
+    @override_settings(PAYMENTS_SANDBOX=False)
+    def test_refused_with_live_keys(self):
+        self.sign_in_staff()
+        self.client.post(reverse("staff:pay_salary", args=[self.customer.pk]), {"amount": "1000"})
+        self.assertFalse(SalaryCredit.objects.exists())
+        self.assertTrue(AuditLog.objects.filter(action=AuditLog.PAY_SALARY_REFUSED).exists())
+
+    def test_amount_must_be_valid(self):
+        self.sign_in_staff()
+        response = self.client.post(reverse("staff:pay_salary", args=[self.customer.pk]), {"amount": "abc"})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(SalaryCredit.objects.exists())
+
+
+class UserFilterTests(StaffTestCase):
+    def test_search_and_verified_filter(self):
+        make_customer("bola@example.com", approved=False, with_account=False)
+        self.sign_in_staff()
+        response = self.client.get(reverse("staff:users"), {"kyc": "unverified"})
+        self.assertContains(response, "bola@example.com")
+        self.assertNotContains(response, "ada@example.com")
+        response = self.client.get(reverse("staff:users"), {"q": "ada@"})
+        self.assertContains(response, "ada@example.com")
+        self.assertNotContains(response, "bola@example.com")
+
+
+class UserDetailTests(StaffTestCase):
+    def test_every_tab_opens_and_viewing_is_audited(self):
+        KycVerification.objects.create(user=self.customer, provider="fake", id_type="bvn",
+                                       id_number_masked="*******2222", status="approved",
+                                       liveness_score=90, match_confidence=95)
+        create_wallet(self.customer, "Savings", "savings", "green")
+        self.sign_in_staff()
+        for tab in ("transactions", "split", "wallets", "beneficiary", "profile"):
+            response = self.client.get(reverse("staff:user_detail", args=[self.customer.pk]), {"tab": tab})
+            self.assertEqual(response.status_code, 200, tab)
+        self.assertContains(response, "*******2222")
+        self.assertNotContains(response, "+2348034567890")  # phone shown masked
+        self.assertEqual(AuditLog.objects.filter(action=AuditLog.VIEW_USER, target_user=self.customer).count(), 5)
+
+
+class SettingsTests(StaffTestCase):
+    def test_update_name_and_phone(self):
+        self.sign_in_staff()
+        response = self.client.post(reverse("staff:settings"), {
+            "form": "profile", "first_name": "Gracie", "last_name": "Admin", "country": "NG",
+            "phone_number": "803 456 7890",
+        })
+        self.assertRedirects(response, reverse("staff:settings"))
+        self.staff.refresh_from_db()
+        self.assertEqual(self.staff.first_name, "Gracie")
+        self.assertEqual(self.staff.phone_number, "+2348034567890")
+        self.assertTrue(AuditLog.objects.filter(action=AuditLog.UPDATE_PROFILE).exists())
+
+    def test_change_password_keeps_you_signed_in(self):
+        self.sign_in_staff()
+        response = self.client.post(reverse("staff:settings"), {
+            "form": "password", "old_password": PASSWORD,
+            "new_password1": "N3w-strong-pass-2026", "new_password2": "N3w-strong-pass-2026",
+        })
+        self.assertRedirects(response, reverse("staff:settings"))
+        self.staff.refresh_from_db()
+        self.assertTrue(self.staff.check_password("N3w-strong-pass-2026"))
+        self.assertEqual(self.client.get(reverse("staff:settings")).status_code, 200)
+        self.assertTrue(AuditLog.objects.filter(action=AuditLog.CHANGE_PASSWORD).exists())
+
+    def test_wrong_current_password_is_refused(self):
+        self.sign_in_staff()
+        self.client.post(reverse("staff:settings"), {
+            "form": "password", "old_password": "nope",
+            "new_password1": "N3w-strong-pass-2026", "new_password2": "N3w-strong-pass-2026",
+        })
+        self.staff.refresh_from_db()
+        self.assertTrue(self.staff.check_password(PASSWORD))

@@ -1,0 +1,20 @@
+<table class="data-table">
+  <thead>
+    <tr><th scope="col">Recipient / Entity</th><th scope="col">Bank Name</th><th scope="col">Account Number</th><th scope="col">Category</th><th scope="col">Split rule</th></tr>
+  </thead>
+  <tbody>
+    {% for beneficiary in rows %}
+      <tr>
+        <td>{{ beneficiary.name }}</td>
+        <td>{{ beneficiary.bank_name }}</td>
+        <td>{{ beneficiary.masked_account_number }}</td>
+        <td><span class="chip">{{ beneficiary.get_category_display }}</span></td>
+        {% with rule=beneficiary.split_rules.all|first %}
+          <td>{% if rule %}{{ rule.method_display }} <span class="data-table__muted">({{ rule.get_status_display }})</span>{% else %}<span class="data-table__muted">No rule</span>{% endif %}</td>
+        {% endwith %}
+      </tr>
+    {% empty %}
+      <tr><td class="data-table__empty" colspan="5">No beneficiaries{% if search or filter != "all" %} match{% else %} yet{% endif %}.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>

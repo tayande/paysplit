@@ -1,0 +1,30 @@
+{% extends "accounts/modal_base.html" %}
+{% comment %}Admin Login (Figma "Admin Login"): staff accounts only. There is no sign-up here.{% endcomment %}
+
+{% block title %}Staff log in{% endblock %}
+
+{% block modal_content %}
+{% include "partials/modal_header.html" with title="Welcome back!" subtitle="Please enter your details, to log in to your account" %}
+<form method="post" novalidate>
+  {% csrf_token %}
+  <div class="modal__body">
+    {% include "partials/messages.html" with extra_class="messages--modal" %}
+    {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+    <div class="field-stack">
+      {% include "partials/field.html" with field=form.email %}
+      {% include "partials/password_field.html" with field=form.password %}
+    </div>
+    <div class="form-row-between">
+      <label class="checkbox" for="{{ form.remember.id_for_label }}">
+        {{ form.remember }}
+        <span>Remember for 30 days</span>
+      </label>
+      <a class="link-strong" href="{% url 'accounts:password_reset' %}">Forgot password</a>
+    </div>
+  </div>
+  <div class="modal__actions">
+    <button class="btn btn--modal btn--primary btn--block" type="submit">Confirm</button>
+    <p class="modal__switch">Staff sign-in for the PaySplit admin area.</p>
+  </div>
+</form>
+{% endblock %}
