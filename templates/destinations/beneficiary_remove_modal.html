@@ -1,0 +1,19 @@
+{% comment %}Remove beneficiary: asks first. Removing hides them but keeps their transfer history (PRD FR-12).{% endcomment %}
+<div class="overlay overlay--app">
+  <section class="sheet sheet--narrow" role="alertdialog" aria-modal="true" aria-labelledby="remove-title" aria-describedby="remove-text">
+    <header class="sheet__header">
+      <h2 class="sheet__title" id="remove-title">Remove Beneficiary</h2>
+      <a class="sheet__close" href="{% url 'destinations:list' %}?tab=beneficiary" aria-label="Close">{% include "partials/icon_close.html" %}</a>
+    </header>
+    <form method="post" action="{% url 'destinations:beneficiary_remove' remove_beneficiary.pk %}">
+      {% csrf_token %}
+      <div class="sheet__body sheet__body--single">
+        <p class="sheet__note" id="remove-text">Remove <strong>{{ remove_beneficiary.name }}</strong> ({{ remove_beneficiary.bank_name }}, {{ remove_beneficiary.masked_account_number }})? They will no longer appear in your list or receive new splits. Past transfers stay in your history.</p>
+      </div>
+      <div class="sheet__actions">
+        <a class="sheet__btn sheet__btn--secondary" href="{% url 'destinations:list' %}?tab=beneficiary">Cancel</a>
+        <button class="sheet__btn sheet__btn--danger" type="submit">Remove</button>
+      </div>
+    </form>
+  </section>
+</div>

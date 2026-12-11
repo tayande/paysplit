@@ -1032,6 +1032,43 @@ a.sheet__btn { display: grid; place-items: center; text-decoration: none; }
 .review dd { margin: 0; font-size: 14px; font-weight: 500; color: var(--ui-900); text-align: right; }
 .review__amount { font-size: 18px !important; }
 
+/* ----- Beneficiaries (Figma "Destinations-2", "Destinations-3", "Modal-1") ----- */
+.table-card--first { margin-top: 15px; }
+.data-table .data-table__right { text-align: right; padding-right: 16px; }
+.data-table__muted { color: var(--gray-500); }
+.row-actions { display: inline-flex; align-items: center; gap: 10px; }
+.row-actions a { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: #464646; }
+.row-actions a:hover { background: var(--gray-50); }
+.row-actions .row-actions__danger { color: #C65948; }
+.btn-text--danger { color: #C65948; }
+
+/* Account-name check under the account number: DM Sans 16, #009933, tick icon */
+.lookup { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; font-family: "DM Sans", var(--font); font-size: 16px; line-height: 20px; }
+.lookup--ok { color: #009933; }
+.lookup--error { color: var(--red); font-family: var(--font); font-size: 14px; }
+.sheet__btn--danger { background: #D92D20; font-weight: 500; color: var(--white); }
+.sheet__btn--danger:hover { background: #B42318; }
+
+/* Detail: a 419px side column (metric, linked rule, payment details) beside the transfer history */
+.beneficiary-layout { display: grid; grid-template-columns: minmax(0, 419px) minmax(0, 1fr); gap: 17px; align-items: start; margin-top: 15px; }
+.beneficiary-layout .table-card { margin-top: 0; }
+.side-card { padding: 7.5px; border: 1px solid #E4E4E4; border-radius: 24px; background: #F9F9F9; }
+.side-card .metric { padding: 20px; }
+.section-title--side { margin-top: 25px; }
+.rule-card--stacked { flex-direction: column; align-items: flex-start; gap: 0; margin-top: 16px; padding: 16px; }
+.rule-card--stacked .rule-card__meta { margin-top: 12px; text-align: left; }
+.details-card { margin-top: 17px; padding: 16px 15px 20px; border: 1px solid #E4E4E4; border-radius: 20px; background: var(--white); }
+.details-card__row { margin-top: 18px; }
+.details-card__row:first-child { margin-top: 0; }
+.details-card__row--number { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.details-card__label { margin: 0; font-size: 14px; line-height: 20px; color: #888888; }
+.details-card__number { margin: 4px 0 0; font-family: "DM Sans", var(--font); font-size: 40px; font-weight: 500; line-height: 48px; color: var(--black); letter-spacing: .5px; word-break: break-all; }
+.details-card__value { margin: 2px 0 0; font-family: "DM Sans", var(--font); font-size: 16px; font-weight: 500; line-height: 22px; color: var(--black); }
+.details-card__tools { display: flex; gap: 4px; }
+.details-card__copied { min-height: 0; margin: 4px 0 0; font-size: 13px; color: #009933; }
+.icon-btn { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; color: #171918; cursor: pointer; }
+.icon-btn:hover { background: var(--gray-50); }
+
 @media (max-width: 1200px) {
   .wallet-cards, .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -1044,6 +1081,7 @@ a.sheet__btn { display: grid; place-items: center; text-decoration: none; }
   .panel__tools, .table-card__tools { flex-wrap: wrap; padding: 0 8px; }
   .wallet-cards, .metrics { grid-template-columns: 1fr; }
   .rule-card { flex-direction: column; align-items: flex-start; }
+  .beneficiary-layout { grid-template-columns: 1fr; }
   .rule-card__meta, .detail-note { text-align: left; }
   .wallet-card { padding: 20px; }
   .wallet-card__balance { font-size: 22px; }

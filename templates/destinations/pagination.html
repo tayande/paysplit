@@ -1,27 +1,5 @@
 {% load humanize %}
 <div class="table-card__foot">
   <p class="table-card__count">Showing {{ page.object_list|length }} of {{ page.paginator.count|intcomma }} activity entries</p>
-  {% if page.paginator.num_pages > 1 %}
-    <nav class="pagination" aria-label="Pages">
-      {% if page.has_previous %}
-        <a class="pagination__arrow" href="{% querystring page=page.previous_page_number %}" aria-label="Previous page">{% include "partials/icons/caret-left.html" with size=14 %}</a>
-      {% else %}
-        <span class="pagination__arrow is-disabled" aria-hidden="true">{% include "partials/icons/caret-left.html" with size=14 %}</span>
-      {% endif %}
-      {% for number in page_range %}
-        {% if number == page.paginator.ELLIPSIS %}
-          <span class="pagination__gap">…</span>
-        {% elif number == page.number %}
-          <span class="pagination__page is-current" aria-current="page">{{ number }}</span>
-        {% else %}
-          <a class="pagination__page" href="{% querystring page=number %}">{{ number }}</a>
-        {% endif %}
-      {% endfor %}
-      {% if page.has_next %}
-        <a class="pagination__arrow pagination__arrow--next" href="{% querystring page=page.next_page_number %}" aria-label="Next page">{% include "partials/icons/caret-right.html" with size=14 %}</a>
-      {% else %}
-        <span class="pagination__arrow is-disabled" aria-hidden="true">{% include "partials/icons/caret-right.html" with size=14 %}</span>
-      {% endif %}
-    </nav>
-  {% endif %}
+  {% if page.paginator.num_pages > 1 %}{% include "destinations/pagination_links.html" %}{% endif %}
 </div>

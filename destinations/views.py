@@ -1,13 +1,21 @@
+import re
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.cache import cache
 from django.core.paginator import Paginator
 from django.db.models import Q
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_GET
 
 from ledger.models import LedgerEntry, LedgerTransaction
+from payments import get_provider
+from payments.provider import AccountNotFound, ProviderError
 
 from . import services
-from .forms import MoveForm, WalletForm
+from .forms import BeneficiaryEditForm, BeneficiaryForm, MoveForm, WalletForm
 from .models import Beneficiary, Wallet
 
 ACTIVITY_PER_PAGE = 10
@@ -52,10 +60,34 @@ def _activity(request, entries, filters):
     }
 
 
+def _beneficiary_list(request):
+    """Saved (not removed) beneficiaries, with search and the All / Active / Paused filter."""
+    beneficiaries = Beneficiary.objects.filter(user=request.user, archived_at__isnull=True).order_by("name")
+    search = request.GET.get("q", "").strip()
+    if search:
+        beneficiaries = beneficiaries.filter(
+            Q(name__icontains=search) | Q(bank_name__icontains=search) | Q(account_name__icontains=search)
+        )
+    rule_filter = request.GET.get("rule", "all")
+    if rule_filter in ("active", "paused"):
+        # Active and Paused describe a beneficiary's split rule. Rules do not exist yet, so nothing matches.
+        beneficiaries = beneficiaries.none()
+    else:
+        rule_filter = "all"
+    page = Paginator(beneficiaries, ACTIVITY_PER_PAGE).get_page(request.GET.get("page"))
+    return {
+        "page": page,
+        "page_range": page.paginator.get_elided_page_range(page.number, on_each_side=2, on_ends=1),
+        "search": search,
+        "rule_filter": rule_filter,
+        "rule_filters": [("all", "All"), ("active", "Active"), ("paused", "Paused")],
+    }
+
+
 def _destinations_context(request, tab):
     context = {"tab": tab}
     if tab == "beneficiary":
-        context["beneficiaries"] = Beneficiary.objects.filter(user=request.user, archived_at__isnull=True)
+        context.update(_beneficiary_list(request))
     else:
         context["cards"] = _wallet_cards(request.user)
         entries = LedgerEntry.objects.filter(account__wallet__user=request.user)
@@ -177,3 +209,101 @@ def wallet_move_view(request, pk):
         }
     )
     return render(request, "destinations/wallet_detail.html", context)
+
+
+# ---------- Beneficiaries ----------
+
+LOOKUPS_PER_MINUTE = 20
+
+
+def _beneficiary_tab_url():
+    return reverse("destinations:list") + "?tab=beneficiary"
+
+
+def _beneficiary_for(request, pk):
+    # Removed beneficiaries are hidden, and someone else's id gives 404
+    return get_object_or_404(Beneficiary, pk=pk, user=request.user, archived_at__isnull=True)
+
+
+@login_required
+def beneficiary_create_view(request):
+    form = BeneficiaryForm(request.POST or None, user=request.user, provider=get_provider())
+    if request.method == "POST" and form.is_valid():
+        beneficiary = services.create_beneficiary(request.user, form.cleaned_data)
+        if request.POST.get("action") == "create_rule":
+            messages.success(
+                request, f"{beneficiary.name} saved. You can link them to a split rule once rules are available."
+            )
+        else:
+            messages.success(request, f"{beneficiary.name} saved.")
+        return redirect(_beneficiary_tab_url())
+
+    context = _destinations_context(request, "beneficiary")
+    context["beneficiary_form"] = form
+    return render(request, "destinations/destinations.html", context)
+
+
+@require_GET
+@login_required
+def account_lookup_view(request):
+    """
+    The live name check in Add beneficiary: the page calls this once 10 digits are typed.
+    Limited per user per minute, because each call reaches the bank network.
+    """
+    count_key = f"lookups:{request.user.pk}"
+    count = cache.get_or_set(count_key, 0, 60)
+    if count >= LOOKUPS_PER_MINUTE:
+        return JsonResponse({"ok": False, "error": "Too many checks. Please wait a minute."}, status=429)
+    cache.incr(count_key)
+
+    bank_code = request.GET.get("bank_code", "")
+    number = request.GET.get("account_number", "")
+    if not bank_code or not re.fullmatch(r"\d{10}", number):
+        return JsonResponse({"ok": False, "error": "Choose a bank and enter 10 digits."}, status=400)
+    try:
+        name = get_provider().resolve_account(bank_code, number)
+    except AccountNotFound:
+        return JsonResponse({"ok": False, "error": "No account matches this bank and account number."})
+    except ProviderError:
+        return JsonResponse({"ok": False, "error": "We could not check this account right now."}, status=503)
+    return JsonResponse({"ok": True, "account_name": name})
+
+
+def _beneficiary_detail_context(beneficiary):
+    return {"beneficiary": beneficiary}
+
+
+@login_required
+def beneficiary_detail_view(request, pk):
+    beneficiary = _beneficiary_for(request, pk)
+    return render(request, "destinations/beneficiary_detail.html", _beneficiary_detail_context(beneficiary))
+
+
+@login_required
+def beneficiary_edit_view(request, pk):
+    beneficiary = _beneficiary_for(request, pk)
+    initial = {"name": beneficiary.name, "category": beneficiary.category, "narration": beneficiary.narration}
+    form = BeneficiaryEditForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        services.update_beneficiary(beneficiary, " ".join(data["name"].split()), data["category"], data["narration"])
+        messages.success(request, "Beneficiary updated.")
+        return redirect("destinations:beneficiary_detail", pk=beneficiary.pk)
+
+    context = _beneficiary_detail_context(beneficiary)
+    context["edit_form"] = form
+    return render(request, "destinations/beneficiary_detail.html", context)
+
+
+@login_required
+def beneficiary_remove_view(request, pk):
+    """Asks first; removing hides the beneficiary but keeps its history (PRD FR-12)."""
+    beneficiary = _beneficiary_for(request, pk)
+    if request.method == "POST":
+        services.archive_beneficiary(beneficiary)
+        messages.success(request, f"{beneficiary.name} removed. Past transfers stay in your history.")
+        return redirect(_beneficiary_tab_url())
+
+    context = _destinations_context(request, "beneficiary")
+    context["remove_beneficiary"] = beneficiary
+    return render(request, "destinations/destinations.html", context)

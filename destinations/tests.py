@@ -1,9 +1,13 @@
+from unittest import mock
+
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import User
 from ledger.models import LedgerAccount
 from ledger.services import balance_of, get_salary_account, transfer
+from payments.provider import AccountNotFound, Bank, PaymentProvider, ProviderError
 
 from .forms import parse_naira
 from .models import Beneficiary, Wallet
@@ -214,3 +218,107 @@ class WalletDetailTests(TestCase):
         self.assertEqual(wallet_balance(self.wallet), 26100000)
         with self.assertRaises(MoveError):
             move_to_salary(self.wallet, 1000, "MOV-direct")  # the service refuses too, not just the page
+
+
+# ---------- Beneficiaries ----------
+
+
+class FakeProvider(PaymentProvider):
+    """Stands in for HePaid so tests never reach the internet. Account numbers here are made up."""
+
+    accounts = {("011", "1234567890"): "ADA OBI", ("058", "2222222222"): "TUNDE BELLO"}
+
+    def list_banks(self):
+        return [Bank("011", "First bank"), Bank("058", "GTBank")]
+
+    def resolve_account(self, bank_code, account_number):
+        if (bank_code, account_number) == ("999", "0000000000"):
+            raise ProviderError()
+        try:
+            return self.accounts[(bank_code, account_number)]
+        except KeyError:
+            raise AccountNotFound()
+
+
+@mock.patch("destinations.views.get_provider", FakeProvider)
+class BeneficiaryPageTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = make_user()
+        self.client.force_login(self.user)
+        self.url = reverse("destinations:beneficiary_create")
+
+    def add(self, **overrides):
+        data = {"bank_code": "011", "account_number": "1234567890", "category": "family", "name": "", "narration": "", "action": "save"}
+        data.update(overrides)
+        return self.client.post(self.url, data)
+
+    def test_add_uses_the_name_the_bank_returns(self):
+        response = self.add()
+        self.assertRedirects(response, reverse("destinations:list") + "?tab=beneficiary")
+        saved = Beneficiary.objects.get(user=self.user)
+        self.assertEqual((saved.account_name, saved.name, saved.bank_name), ("ADA OBI", "Ada Obi", "First bank"))
+
+    def test_typed_name_is_kept_but_account_name_comes_from_the_bank(self):
+        self.add(name="Mum", account_name="SOMEONE ELSE")
+        saved = Beneficiary.objects.get(user=self.user)
+        self.assertEqual((saved.name, saved.account_name), ("Mum", "ADA OBI"))
+
+    def test_unknown_account_is_refused(self):
+        response = self.add(account_number="9999999999")
+        self.assertContains(response, "No account matches")
+        self.assertFalse(Beneficiary.objects.exists())
+
+    def test_bad_account_number_is_refused(self):
+        response = self.add(account_number="12345abcde")
+        self.assertContains(response, "10-digit account number")
+
+    def test_provider_down_shows_try_again(self):
+        with mock.patch.object(FakeProvider, "list_banks", return_value=[Bank("999", "Test bank")]):
+            response = self.add(bank_code="999", account_number="0000000000")
+        self.assertContains(response, "try again")
+        self.assertFalse(Beneficiary.objects.exists())
+
+    def test_same_account_cannot_be_saved_twice(self):
+        self.add()
+        response = self.add()
+        self.assertContains(response, "already saved this account")
+        self.assertEqual(Beneficiary.objects.count(), 1)
+
+    def test_list_shows_masked_numbers_only(self):
+        self.add()
+        response = self.client.get(reverse("destinations:list"), {"tab": "beneficiary"})
+        self.assertContains(response, "*****7890")
+        self.assertNotContains(response, "1234567890")
+
+    def test_lookup_returns_the_account_name(self):
+        response = self.client.get(reverse("destinations:account_lookup"), {"bank_code": "058", "account_number": "2222222222"})
+        self.assertEqual(response.json(), {"ok": True, "account_name": "TUNDE BELLO"})
+
+    def test_lookup_is_rate_limited(self):
+        url = reverse("destinations:account_lookup")
+        for _ in range(20):
+            self.client.get(url, {"bank_code": "058", "account_number": "2222222222"})
+        response = self.client.get(url, {"bank_code": "058", "account_number": "2222222222"})
+        self.assertEqual(response.status_code, 429)
+
+    def test_edit_and_remove_keep_history(self):
+        self.add()
+        beneficiary = Beneficiary.objects.get()
+        self.client.post(reverse("destinations:beneficiary_edit", args=[beneficiary.pk]), {"name": "Mum", "category": "family", "narration": "Upkeep"})
+        beneficiary.refresh_from_db()
+        self.assertEqual((beneficiary.name, beneficiary.narration), ("Mum", "Upkeep"))
+        self.client.post(reverse("destinations:beneficiary_remove", args=[beneficiary.pk]))
+        beneficiary.refresh_from_db()
+        self.assertIsNotNone(beneficiary.archived_at)
+        self.assertEqual(self.client.get(reverse("destinations:beneficiary_detail", args=[beneficiary.pk])).status_code, 404)
+        self.add()  # the same account can be added again after removal
+        self.assertEqual(Beneficiary.objects.count(), 2)
+
+    def test_someone_elses_beneficiary_is_not_found(self):
+        other = Beneficiary.objects.create(
+            user=make_user("other@example.com"), name="X", bank_code="011", bank_name="First bank",
+            account_number="1234567890", account_name="X", category="other",
+        )
+        for name in ("beneficiary_detail", "beneficiary_edit", "beneficiary_remove"):
+            self.assertEqual(self.client.get(reverse(f"destinations:{name}", args=[other.pk])).status_code, 404)

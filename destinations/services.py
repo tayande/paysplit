@@ -12,7 +12,7 @@ from django.utils import timezone
 from ledger.models import LedgerAccount, LedgerEntry, LedgerTransaction
 from ledger.services import balance_of, get_salary_account, transfer
 
-from .models import Wallet
+from .models import Beneficiary, Wallet
 
 
 class MoveError(Exception):
@@ -118,3 +118,25 @@ def archive_beneficiary(beneficiary):
     if beneficiary.archived_at is None:
         beneficiary.archived_at = timezone.now()
         beneficiary.save(update_fields=["archived_at"])
+
+
+def create_beneficiary(user, data):
+    """Save a beneficiary from a checked BeneficiaryForm. Saving never sends money (PRD FR-12)."""
+    return Beneficiary.objects.create(
+        user=user,
+        name=data["name"],
+        bank_code=data["bank_code"],
+        bank_name=data["bank_name"],
+        account_number=data["account_number"],
+        account_name=data["account_name"],
+        category=data["category"],
+        narration=data.get("narration", ""),
+    )
+
+
+def update_beneficiary(beneficiary, name, category, narration):
+    beneficiary.name = name
+    beneficiary.category = category
+    beneficiary.narration = narration
+    beneficiary.save(update_fields=["name", "category", "narration"])
+    return beneficiary

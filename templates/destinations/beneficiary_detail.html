@@ -1,0 +1,127 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% comment %}
+  Beneficiary detail (Figma "Destinations-3"): total allocated, linked rule, payment details and transfer history.
+  The account number is masked by default (PRD FR-13); Show reveals it and Copy copies the full number.
+  Edit and Remove are not on the Figma frame; the PRD allows both from this view (FR-13).
+{% endcomment %}
+
+{% block title %}{{ beneficiary.name }}{% endblock %}
+{% block nav_destinations %}is-active{% endblock %}
+{% block messages %}{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page__head">
+    <h1 class="page__title">Destinations</h1>
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="{% url 'accounts:welcome' %}">Dashboard</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+      <a href="{% url 'destinations:list' %}?tab=beneficiary">Destinations</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+      <span aria-current="page">{{ beneficiary.name }}</span>
+    </nav>
+  </div>
+
+  {% include "partials/messages.html" %}
+
+  <section class="panel">
+    <div class="panel__tools detail-head">
+      <div class="detail-head__title">
+        <a class="detail-head__back" href="{% url 'destinations:list' %}?tab=beneficiary" aria-label="Back to Beneficiaries">{% include "partials/icons/arrow-left.html" with size=24 %}</a>
+        <h2>{{ beneficiary.name }}</h2>
+      </div>
+      <div class="detail-head__actions">
+        <a class="btn-text" href="{% url 'destinations:beneficiary_edit' beneficiary.pk %}">{% include "partials/icons/edit.html" with size=16 %}Edit</a>
+        <a class="btn-text btn-text--danger" href="{% url 'destinations:beneficiary_remove' beneficiary.pk %}">{% include "partials/icons/trash.html" with size=16 %}Remove</a>
+      </div>
+    </div>
+
+    <div class="beneficiary-layout">
+      <aside class="side-card">
+        <article class="metric">
+          <h3 class="metric__label">Total Allocated</h3>
+          {# Transfers to beneficiaries start with the split feature, so nothing has been sent yet #}
+          <p class="metric__value">{{ 0|naira }}</p>
+          <p class="metric__hint">Cumulative salary split</p>
+        </article>
+
+        <h3 class="section-title section-title--side">Linked Rule</h3>
+        <div class="rule-card rule-card--stacked">
+          <p class="rule-card__label">Allocation Method &amp; Value</p>
+          <p class="rule-card__value">No rule yet</p>
+          <p class="rule-card__meta">Split rules are not available yet. Once they are, you can create this beneficiary's rule here.</p>
+        </div>
+
+        <div class="details-card">
+          <div class="details-card__row details-card__row--number">
+            <div>
+              <p class="details-card__label">Account Number:</p>
+              <p class="details-card__number" data-account-display data-full="{{ beneficiary.account_number }}" data-masked="{{ beneficiary.masked_account_number }}">{{ beneficiary.masked_account_number }}</p>
+            </div>
+            <div class="details-card__tools">
+              <button type="button" class="icon-btn" data-account-toggle aria-pressed="false" aria-label="Show account number">{% include "partials/icons/eye-open.html" with size=20 %}</button>
+              <button type="button" class="icon-btn" data-copy="{{ beneficiary.account_number }}" aria-label="Copy account number">{% include "partials/icons/copy.html" with size=24 %}</button>
+            </div>
+          </div>
+          <p class="details-card__copied" data-copied aria-live="polite"></p>
+          <div class="details-card__row">
+            <p class="details-card__label">Account Name:</p>
+            <p class="details-card__value">{{ beneficiary.account_name }}</p>
+          </div>
+          <div class="details-card__row">
+            <p class="details-card__label">Bank Name:</p>
+            <p class="details-card__value">{{ beneficiary.bank_name }}</p>
+          </div>
+          <div class="details-card__row">
+            <p class="details-card__label">Category</p>
+            <p class="details-card__value">{{ beneficiary.get_category_display }}</p>
+          </div>
+          <div class="details-card__row">
+            <p class="details-card__label">Narration:</p>
+            <p class="details-card__value">{{ beneficiary.narration|default:"None" }}</p>
+          </div>
+          <div class="details-card__row">
+            <p class="details-card__label">Date added:</p>
+            <p class="details-card__value">{{ beneficiary.created_at|date:"M j, Y" }}</p>
+          </div>
+        </div>
+      </aside>
+
+      <section class="table-card table-card--first" aria-labelledby="transfers-title">
+        <div class="table-card__tools">
+          <h2 class="table-card__title" id="transfers-title">Transfer History</h2>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Reference</th>
+                <th scope="col">Destination</th>
+                <th scope="col">Category</th>
+                <th scope="col">Date</th>
+                <th scope="col">Status</th>
+                <th scope="col">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="data-table__empty" colspan="6">No transfers yet. Transfers to {{ beneficiary.name }} appear here once a salary split sends them money.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-card__foot"><p class="table-card__count">Showing 0 of 0 transfers</p></div>
+      </section>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block modal %}
+  {% if edit_form %}{% include "destinations/beneficiary_edit_modal.html" with form=edit_form %}{% endif %}
+{% endblock %}
+
+{% block scripts %}
+  {% load static %}<script src="{% static 'js/destinations.js' %}" defer></script>
+{% endblock %}

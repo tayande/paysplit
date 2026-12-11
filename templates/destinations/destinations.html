@@ -27,6 +27,8 @@
       </div>
       {% if tab == "wallets" %}
         <a class="btn-action" href="{% url 'destinations:wallet_create' %}">{% include "partials/icons/add.html" with size=16 %}Create Wallet</a>
+      {% else %}
+        <a class="btn-action" href="{% url 'destinations:beneficiary_create' %}">{% include "partials/icons/add.html" with size=16 %}Add beneficiary</a>
       {% endif %}
     </div>
 
@@ -41,6 +43,8 @@
 
 {% block modal %}
   {% if wallet_form %}{% include "destinations/wallet_form_modal.html" with form=wallet_form %}{% endif %}
+  {% if beneficiary_form %}{% include "destinations/beneficiary_form_modal.html" with form=beneficiary_form %}{% endif %}
+  {% if remove_beneficiary %}{% include "destinations/beneficiary_remove_modal.html" %}{% endif %}
 {% endblock %}
 
 {% block scripts %}
