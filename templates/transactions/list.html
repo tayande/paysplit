@@ -1,0 +1,95 @@
+{% extends "app_base.html" %}
+{% load money humanize %}
+{% comment %}
+  Transactions: every movement in or out of the salary account, with status, direction and date filters,
+  a receipt per row and a CSV statement of the filtered list.
+{% endcomment %}
+
+{% block title %}Transactions{% endblock %}
+{% block nav_transactions %}is-active{% endblock %}
+{% block messages %}{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page__head page__head--actions">
+    <div>
+      <h1 class="page__title">Transactions</h1>
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="{% url 'accounts:welcome' %}">Dashboard</a>
+        <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+        <span aria-current="page">Transactions</span>
+      </nav>
+    </div>
+    <div class="page__actions">
+      <a class="btn-add" href="{% url 'transactions:statement' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">{% include "partials/icons/export.html" with size=16 %}Download CSV statement</a>
+    </div>
+  </div>
+
+  {% include "partials/messages.html" %}
+
+  <section class="panel">
+    <section class="table-card table-card--first" aria-labelledby="transactions-title">
+      <form class="table-card__tools table-card__tools--wrap" method="get" action="{% url 'transactions:list' %}">
+        <h2 class="table-card__title" id="transactions-title">All Transactions</h2>
+        <div class="table-card__filters">
+          <label class="search-box">
+            <span class="visually-hidden">Search transactions</span>
+            {% include "partials/icons/search.html" with size=20 %}
+            <input type="search" name="q" value="{{ filters.search }}" placeholder="Search">
+          </label>
+          <label class="date-box"><span>From</span><input type="date" name="from" value="{{ filters.start|date:'Y-m-d' }}"></label>
+          <label class="date-box"><span>To</span><input type="date" name="to" value="{{ filters.end|date:'Y-m-d' }}"></label>
+          <div class="select select--small">
+            <label class="visually-hidden" for="direction">Direction</label>
+            <select name="direction" id="direction">
+              <option value="all" {% if filters.direction == "all" %}selected{% endif %}>In and out</option>
+              <option value="in" {% if filters.direction == "in" %}selected{% endif %}>Money in</option>
+              <option value="out" {% if filters.direction == "out" %}selected{% endif %}>Money out</option>
+            </select>
+          </div>
+          <div class="segmented" role="group" aria-label="Filter by status">
+            {% for value, label in status_filters %}
+              <button class="segmented__item {% if filters.status == value %}is-active{% endif %}" type="submit" name="status" value="{{ value }}" aria-pressed="{% if filters.status == value %}true{% else %}false{% endif %}">{{ label }}</button>
+            {% endfor %}
+          </div>
+        </div>
+      </form>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Reference</th>
+              <th scope="col">Description</th>
+              <th scope="col">Type</th>
+              <th scope="col">Date</th>
+              <th scope="col">Status</th>
+              <th scope="col">Amount</th>
+              <th scope="col" class="data-table__right"><span class="visually-hidden">Receipt</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              <tr>
+                <td>{{ row.reference }}</td>
+                <td>{{ row.description }}</td>
+                <td><span class="chip">{{ row.kind }}</span></td>
+                <td>{{ row.date|date:"M j, Y" }} | {{ row.date|date:"g:iA" }}</td>
+                <td>{% include "transactions/status_badge.html" with status=row.status label=row.status_label %}</td>
+                <td class="amount {% if row.amount_kobo > 0 %}amount--in{% endif %}">{% if row.amount_kobo > 0 %}+{{ row.amount_kobo|naira }}{% else %}-{{ row.amount_kobo|naira|slice:"1:" }}{% endif %}</td>
+                <td class="data-table__right"><a class="table-link" href="{% url 'transactions:receipt' row.reference %}">Receipt</a></td>
+              </tr>
+            {% empty %}
+              <tr><td class="data-table__empty" colspan="7">{% if request.GET %}No transactions match these filters.{% else %}No transactions yet. Your salary and every split will show here.{% endif %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-card__foot">
+        <p class="table-card__count">Showing {{ rows|length }} of {{ page.paginator.count|intcomma }} transaction{{ page.paginator.count|pluralize }}</p>
+        {% if page.paginator.num_pages > 1 %}{% include "destinations/pagination_links.html" %}{% endif %}
+      </div>
+    </section>
+  </section>
+</div>
+{% endblock %}

@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "kyc",
     "splits",
     "notifications",
+    "transactions",
 ]
 
 MIDDLEWARE = [

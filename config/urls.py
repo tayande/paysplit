@@ -19,5 +19,6 @@ urlpatterns = [
     path("payments/", include("payments.urls")),
     path("split-rules/", include("splits.urls")),
     path("notifications/", include("notifications.urls")),
+    path("transactions/", include("transactions.urls")),
     path("admin/", admin.site.urls),
 ]
