@@ -9,7 +9,7 @@ from decimal import Decimal, ROUND_DOWN
 
 def naira_to_kobo(naira_text):
     """
-    Convert a naira amount written as text, e.g. "600000.00" from Squad, into kobo.
+    Convert a naira amount written as text, e.g. "600000.00", into kobo.
 
     Decimal is used instead of float because Decimal keeps the exact digits.
     """
