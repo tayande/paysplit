@@ -43,6 +43,9 @@ INSTALLED_APPS = [
     "payments",
     "kyc",
     "splits",
+    "notifications",
+    "transactions",
+    "dashboard",
 ]
 
 MIDDLEWARE = [
@@ -68,6 +71,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "notifications.context_processors.unread_notifications",
             ],
         },
     },
@@ -115,7 +119,7 @@ AUTH_USER_MODEL = "accounts.User"
 
 # Authentication
 LOGIN_URL = "accounts:login"
-LOGIN_REDIRECT_URL = "accounts:welcome"
+LOGIN_REDIRECT_URL = "dashboard:home"
 LOGOUT_REDIRECT_URL = "landing"
 PASSWORD_RESET_TIMEOUT = 60 * 60  # reset links expire after 1 hour
 
@@ -131,9 +135,20 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = 60 * 60 * 24  # one day; raise once the domain is final
     SECURE_CONTENT_TYPE_NOSNIFF = True
 
-# Email: printed to the console (terminal locally, Render's logs in production) until Brevo is connected
+# Email: printed to the console locally. In production, Brevo's SMTP relay: set EMAIL_BACKEND to
+# django.core.mail.backends.smtp.EmailBackend and the Brevo SMTP login below (from Brevo > SMTP & API).
 EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp-relay.brevo.com")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = True
+EMAIL_TIMEOUT = 15
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "PaySplit <no-reply@paysplit.local>")
+# The web address emails link to, e.g. https://paysplit.onrender.com
+SITE_URL = os.environ.get("SITE_URL", "http://127.0.0.1:8000")
+# A long random secret the scheduler sends to run the scheduled jobs (see notifications/views.py)
+JOBS_SECRET = os.environ.get("JOBS_SECRET", "")
 
 # Identity verification (KYC): Dojah sandbox. Base URL is https://api.dojah.io in production.
 DOJAH_APP_ID = os.environ.get("DOJAH_APP_ID", "")

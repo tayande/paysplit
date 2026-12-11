@@ -1,0 +1,48 @@
+{% extends "app_base.html" %}
+{% load humanize %}
+{% comment %}Notifications (the bell): newest first; unread ones are marked. Same page and card style as the rest of the app.{% endcomment %}
+
+{% block title %}Notifications{% endblock %}
+{% block messages %}{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page__head">
+    <h1 class="page__title">Notifications</h1>
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="{% url 'dashboard:home' %}">Dashboard</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+      <span aria-current="page">Notifications</span>
+    </nav>
+  </div>
+
+  {% include "partials/messages.html" %}
+
+  <section class="panel">
+    <section class="table-card table-card--first" aria-labelledby="notifications-title">
+      <div class="table-card__tools">
+        <h2 class="table-card__title" id="notifications-title">All Notifications</h2>
+      </div>
+      <ul class="notice-list">
+        {% for notification in page.object_list %}
+          <li class="notice {% if notification.pk in unread_ids %}is-unread{% endif %}">
+            <span class="notice__dot" aria-hidden="true"></span>
+            <div class="notice__text">
+              <p class="notice__title">{{ notification.title }}{% if notification.pk in unread_ids %}<span class="visually-hidden"> (new)</span>{% endif %}</p>
+              <p class="notice__body">{{ notification.body }}</p>
+              <p class="notice__time">{{ notification.created_at|naturaltime }}</p>
+            </div>
+            {% if notification.link %}<a class="table-link notice__link" href="{{ notification.link }}">View</a>{% endif %}
+          </li>
+        {% empty %}
+          <li class="notice notice--empty">No notifications yet. You will be told here (and by email) when your salary arrives and when it is split.</li>
+        {% endfor %}
+      </ul>
+      <div class="table-card__foot">
+        <p class="table-card__count">Showing {{ page.object_list|length }} of {{ page.paginator.count|intcomma }}</p>
+        {% if page.paginator.num_pages > 1 %}{% include "destinations/pagination_links.html" %}{% endif %}
+      </div>
+    </section>
+  </section>
+</div>
+{% endblock %}

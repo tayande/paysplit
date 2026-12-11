@@ -1,0 +1,43 @@
+{% comment %}
+  Complete Onboarding (Figma "Financial"): progress ring and the three steps. Each Start goes to that step.
+{% endcomment %}
+<div class="overlay overlay--app overlay--corner">
+  <section class="onboard-panel" role="dialog" aria-modal="true" aria-labelledby="onboard-panel-title">
+    <header class="onboard-panel__head">
+      <h2 class="onboard-panel__heading" id="onboard-panel-title">Complete Onboarding</h2>
+      <a class="sheet__close onboard-panel__close" href="{% url 'dashboard:home' %}" aria-label="Close">{% include "partials/icon_close.html" %}</a>
+    </header>
+    <div class="onboard-panel__card">
+      <div class="onboard-panel__intro">
+        <div>
+          <p class="onboard-panel__title">Complete your account setup</p>
+          <p class="onboard-panel__text">Verify your account to unlock splitting and get a dedicated account number</p>
+        </div>
+        <svg class="onboard-ring" viewBox="0 0 120 120" role="img" aria-label="{{ onboarding.percent }}% done">
+          <circle cx="60" cy="60" r="44" class="onboard-ring__track"/>
+          <circle cx="60" cy="60" r="44" class="onboard-ring__done" pathLength="100" stroke-dasharray="{{ onboarding.percent }} 100" transform="rotate(-90 60 60)"/>
+          <text x="60" y="66" class="onboard-ring__text">{{ onboarding.percent }}%</text>
+        </svg>
+      </div>
+      <ol class="onboard-steps">
+        {% for step in onboarding.steps %}
+          <li class="onboard-step">
+            <div>
+              <p class="onboard-step__title">{{ step.title }}</p>
+              <p class="onboard-step__text">{{ step.text }}</p>
+            </div>
+            {% if step.done %}
+              <span class="onboard-step__done">{% include "partials/icons/tick-circle.html" with size=18 %}Done</span>
+            {% elif step.key == "kyc" %}
+              <a class="onboard-step__start" href="{% url 'accounts:onboarding_profile' %}">Start</a>
+            {% elif request.user.is_kyc_approved %}
+              <a class="onboard-step__start" href="{% url 'dashboard:setup' 'income' %}">Start</a>
+            {% else %}
+              <span class="onboard-step__wait" title="Opens after KYC">After KYC</span>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ol>
+    </div>
+  </section>
+</div>

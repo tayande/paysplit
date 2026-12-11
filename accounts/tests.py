@@ -121,7 +121,7 @@ class AuthFlowTests(TestCase):
     def test_verified_login_without_remember_ends_with_browser(self):
         self.make_verified_user()
         response = self.client.post(reverse("accounts:login"), {"email": "OK@example.com", "password": PASSWORD})
-        self.assertRedirects(response, reverse("accounts:welcome"))
+        self.assertRedirects(response, reverse("dashboard:home"))
         self.assertTrue(self.client.session.get_expire_at_browser_close())
 
     def test_remember_me_keeps_session_for_30_days(self):

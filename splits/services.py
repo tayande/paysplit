@@ -25,6 +25,7 @@ from ledger.services import (
     get_salary_account,
     transfer,
 )
+from notifications import services as notifications
 from payments import get_provider
 from payments.models import SalaryCredit
 from payments.provider import ProviderError, TransferResult
@@ -181,12 +182,14 @@ def apply_transfer_result(item, result):
                      f"{item.reference}-RETURNED", f"Payout to {item.destination_name} failed; money returned")
             item.status = SplitItem.FAILED
             item.reason = (result.failure_reason or "The bank did not accept the transfer.")[:200]
+            notifications.payout_failed(item)
         elif item.status == SplitItem.SUCCESSFUL and result.status == TransferResult.REVERSED:
             # The bank paid, then sent the money back
             transfer(get_external_account(), get_salary_account(user), item.amount_kobo,
                      f"{item.reference}-REVERSED", f"Payout to {item.destination_name} reversed by the bank")
             item.status = SplitItem.FAILED
             item.reason = "The bank reversed the transfer."
+            notifications.payout_failed(item)
         else:
             return  # still pending, or already recorded
 
@@ -219,9 +222,12 @@ def _update_status(execution):
     else:
         status = SplitExecution.PARTIAL
     execution.status = status
-    if status != SplitExecution.PENDING and execution.finished_at is None:
+    just_finished = status != SplitExecution.PENDING and execution.finished_at is None
+    if just_finished:
         execution.finished_at = timezone.now()
     execution.save(update_fields=["status", "finished_at"])
+    if just_finished:
+        notifications.split_finished(execution)  # once per run, when its final status is known
 
 
 # ---------- Managing rules (the Split Rules page) ----------

@@ -15,7 +15,7 @@
   <div class="page__head">
     <h1 class="page__title">Complete KYC</h1>
     <nav class="breadcrumbs" aria-label="Breadcrumb">
-      <a href="{% url 'accounts:welcome' %}">Dashboard</a>
+      <a href="{% url 'dashboard:home' %}">Dashboard</a>
       <span class="breadcrumbs__sep" aria-hidden="true">/</span>
       <span aria-current="page">Onboarding</span>
     </nav>
@@ -39,8 +39,8 @@
 
     <div class="onboarding__main">
       <div class="onboarding__nav">
-        <a href="{% block previous_url %}{% url 'accounts:welcome' %}{% endblock %}">{% include "partials/icons/chevron-left.html" with size=20 %}Previous</a>
-        <a class="onboarding__skip" href="{% block skip_url %}{% url 'accounts:welcome' %}{% endblock %}">Skip step{% include "partials/icons/chevron-right.html" with size=20 %}</a>
+        <a href="{% block previous_url %}{% url 'dashboard:home' %}{% endblock %}">{% include "partials/icons/chevron-left.html" with size=20 %}Previous</a>
+        <a class="onboarding__skip" href="{% block skip_url %}{% url 'dashboard:home' %}{% endblock %}">Skip step{% include "partials/icons/chevron-right.html" with size=20 %}</a>
       </div>
       <div class="onboarding__card">
         {% block step_body %}{% endblock %}

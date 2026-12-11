@@ -1,0 +1,27 @@
+# Runs PaySplit's scheduled jobs every hour: reconcile salary accounts with HePaid, check pending payouts,
+# send upcoming-split reminders and monthly summaries. Needs two repository secrets:
+#   PAYSPLIT_URL  e.g. https://paysplit.onrender.com
+#   JOBS_SECRET   the same value as the JOBS_SECRET environment variable on Render
+name: Scheduled jobs
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the jobs endpoint
+        env:
+          PAYSPLIT_URL: ${{ secrets.PAYSPLIT_URL }}
+          JOBS_SECRET: ${{ secrets.JOBS_SECRET }}
+        run: |
+          if [ -z "$PAYSPLIT_URL" ] || [ -z "$JOBS_SECRET" ]; then
+            echo "PAYSPLIT_URL or JOBS_SECRET is not set; skipping."
+            exit 0
+          fi
+          # Render's free plan sleeps; allow time for it to wake up
+          curl --fail --silent --show-error --max-time 120 -X POST \
+            -H "Authorization: Bearer $JOBS_SECRET" "$PAYSPLIT_URL/notifications/jobs/run/"

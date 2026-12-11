@@ -100,10 +100,13 @@ def record_credit(salary_account, credit, simulated=False, provider=None):
         # Another request recorded this same payment a moment earlier; nothing more to do
         return False
 
-    # A confirmed salary is split straight away (imported here because splits depends on payments)
+    # Tell the user, then split it straight away (imported here because these apps depend on payments)
+    from notifications.services import salary_received
     from splits.services import split_salary
 
-    split_salary(SalaryCredit.objects.get(provider_credit_id=credit.credit_id), provider=provider)
+    saved = SalaryCredit.objects.get(provider_credit_id=credit.credit_id)
+    salary_received(saved)
+    split_salary(saved, provider=provider)
     return True
 
 
