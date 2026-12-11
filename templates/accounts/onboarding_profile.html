@@ -1,6 +1,8 @@
 {% extends "accounts/onboarding_base.html" %}
 {% comment %}Step 1, Profile Basics (PRD FR-03). Choosing a country updates the dialling code beside the phone box.{% endcomment %}
 
+{% block skip_url %}{% url 'kyc:identity' %}{% endblock %}
+
 {% block step_body %}
 <form class="onboarding__form" method="post" novalidate>
   {% csrf_token %}

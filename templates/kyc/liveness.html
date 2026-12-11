@@ -1,0 +1,55 @@
+{% extends "accounts/onboarding_base.html" %}
+{% load static %}
+{% comment %}
+  Step 3, Biometric Liveness Verification (Figma "KYC-4", PRD FR-04). The browser camera shows inside the
+  oval; Take shot captures one photo and sends it. The server checks liveness and the face match with
+  the provider; the photo is not stored. Approval shows the Identity Approved pop-up (Figma "Modal").
+{% endcomment %}
+
+{% block previous_url %}{% url 'kyc:identity' %}{% endblock %}
+
+{% block step_body %}
+<form class="onboarding__form" method="post" novalidate data-liveness-form>
+  {% csrf_token %}
+  <div class="onboarding__intro">
+    <h2 class="onboarding__title">Biometric Liveness Verification</h2>
+    <p class="onboarding__subtitle">Ensure you are in good lighting. Look directly into the camera frame.</p>
+  </div>
+
+  {% if error %}<p class="field__error onboarding__error" role="alert">{{ error }}</p>{% endif %}
+
+  <div class="camera">
+    <div class="camera__oval">
+      <video class="camera__video" autoplay playsinline muted data-camera-video></video>
+    </div>
+    <p class="camera__status" data-camera-status aria-live="polite">Starting your camera…</p>
+  </div>
+  <p class="camera__hint">Position your face inside the oval</p>
+  <input type="hidden" name="selfie" data-selfie>
+  <canvas hidden data-camera-canvas></canvas>
+
+  <button class="onboarding__submit" type="button" data-take-shot {% if approved %}disabled{% endif %}>Take shot</button>
+</form>
+{% endblock %}
+
+{% block modal %}
+  {% if approved %}
+    <div class="overlay overlay--app">
+      <section class="sheet sheet--approved" role="dialog" aria-modal="true" aria-labelledby="approved-title">
+        <img class="approved__art" src="{% static 'img/kyc-approved-badge.png' %}" alt="">
+        <div class="approved__text">
+          <h2 class="approved__title" id="approved-title">Identity Approved</h2>
+          <p class="approved__subtitle">Your {{ id_label }} and liveness check have been authenticated by the provider.</p>
+        </div>
+        <div class="sheet__actions sheet__actions--single">
+          {# The Setup Checklist arrives with the dashboard; until then this goes to Destinations #}
+          <a class="sheet__btn sheet__btn--primary" href="{% url 'destinations:list' %}">Continue</a>
+        </div>
+      </section>
+    </div>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/onboarding.js' %}" defer></script>
+{% endblock %}

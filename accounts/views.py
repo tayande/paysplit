@@ -129,11 +129,12 @@ def _national_number(user):
 def onboarding_steps(user, current):
     """The Complete KYC step list on the left: each step is done, current or still to do."""
     profile_done = bool(user.country and user.phone_number)
-    kyc_done = user.is_kyc_approved
+    # The ID number is accepted before the selfie step, so identity is done once the status moves on
+    identity_done = user.kyc_status in ("in_progress", "action_required", "approved")
     steps = [
         ("profile", "Profile Basics", profile_done),
-        ("identity", "Identity Verification", kyc_done),
-        ("liveness", "Biometrics Liveness", kyc_done),
+        ("identity", "Identity Verification", identity_done),
+        ("liveness", "Biometrics Liveness", user.is_kyc_approved),
     ]
     return [
         {"label": label, "state": "current" if key == current else ("done" if done else "todo")}
@@ -154,9 +155,8 @@ def onboarding_profile_view(request):
         user.country = form.cleaned_data["country"]
         user.phone_number = form.cleaned_data["phone_number"]
         user.save(update_fields=["country", "phone_number"])
-        # Identity verification is the next step; until it exists, the user stays here and sees the profile saved
-        messages.success(request, "Profile saved. Identity verification is the next step.")
-        return redirect("accounts:onboarding_profile")
+        messages.success(request, "Profile saved.")
+        return redirect("kyc:identity")
 
     selected = form["country"].value() or "NG"
     return render(

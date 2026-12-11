@@ -1092,9 +1092,10 @@ a.sheet__btn { display: grid; place-items: center; text-decoration: none; }
 .onboarding__step { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 20px; line-height: 24px; color: var(--black); }
 .onboarding__step .icon { width: 27px; height: 27px; }
 .onboarding__step--current { font-weight: 500; color: var(--blue-500); }
-.onboarding__step--done,
+/* As in Figma: done steps keep a solid black tick, and only their label is faded; to-do steps are faded entirely */
+.onboarding__step--done > span,
 .onboarding__step--todo { opacity: .5; }
-.onboarding__step--done .icon { color: #121212; }
+.onboarding__step--done .icon,
 .onboarding__step--todo .icon { color: #121212; }
 .onboarding__note { max-width: 330px; margin: 24px 0 0; font-size: 16px; line-height: 16px; color: #171918; }
 
@@ -1131,6 +1132,64 @@ a.sheet__btn { display: grid; place-items: center; text-decoration: none; }
 }
 .onboarding__submit:hover { background: var(--blue-600); }
 .onboarding__fields .field { margin: 0; }
+
+.onboarding__error { margin: 16px 0 0; }
+
+/* Identity: two region cards (346 x 65, radius 14) with a radio on the right */
+.region-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin: 41px 0 0; padding: 0; border: 0; }
+.region-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 65px;
+  padding: 0 12px;
+  border: 1px solid #EAEAEA;
+  border-radius: 14px;
+  background: var(--white);
+  cursor: pointer;
+}
+.region-card input { position: absolute; opacity: 0; pointer-events: none; }
+.region-card:has(input:checked) { border-color: var(--black); }
+.region-card:has(input:focus-visible) { box-shadow: 0 0 0 4px var(--blue-100); }
+.region-card__text { display: flex; flex-direction: column; gap: 4px; font-family: "DM Sans", var(--font); font-size: 14px; line-height: 17px; }
+.region-card__text strong { font-weight: 500; color: #131316; }
+.region-card__text span { color: #888888; }
+.region-card__radio { width: 22.5px; height: 22.5px; border: 1.5px solid #EAEAEA; border-radius: 50%; }
+.region-card:has(input:checked) .region-card__radio { border-color: var(--black); background: radial-gradient(circle, var(--black) 0 6px, transparent 6.5px); }
+
+.identity-ng { margin-top: 24px; }
+.identity-ng .field { margin: 0; padding: 0; border: 0; }
+.tabs--inline { width: fit-content; margin: 8px 0 6px; }
+.tabs--inline .tabs__tab { cursor: pointer; }
+.identity-help { margin: 8px 0 0; font-size: 14px; line-height: 20px; color: var(--ui-600); }
+.identity-intl { margin-top: 24px; }
+.identity-intl__note { margin: 0; padding: 16px; border: 1px dashed #D0D5DD; border-radius: 12px; font-size: 14px; color: var(--ui-600); }
+
+/* Liveness: 704 x 329 camera area, radius 20, the camera inside a 255px green-ringed circle */
+.camera {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 329px;
+  margin-top: 41px;
+  border-radius: 20px;
+  background: #F4F4F4;
+}
+.camera__oval { width: 255px; height: 255px; overflow: hidden; border: 3.5px solid #009933; border-radius: 50%; background: #E4E4E4; }
+.camera__video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.camera__status { position: absolute; bottom: 12px; margin: 0; padding: 0 16px; font-size: 13px; color: var(--ui-600); text-align: center; }
+.camera__status:empty { display: none; }
+.camera__hint { margin: 23px 0 0; font-size: 14px; font-weight: 500; color: var(--black); text-align: center; }
+.onboarding__submit:disabled { opacity: .6; cursor: not-allowed; }
+
+/* Identity Approved pop-up (Figma "Modal": 415 wide, radius 20) */
+.sheet--approved { max-width: 415px; }
+.approved__art { display: block; width: 100%; height: auto; }
+.approved__text { margin-top: -18px; padding: 0 24px 24px; text-align: center; }
+.approved__title { margin: 0; font-size: 24px; font-weight: 400; letter-spacing: -0.04em; color: #232323; }
+.approved__subtitle { margin: 8px 0 0; font-size: 16px; line-height: 24px; color: #6C6C6C; }
+.sheet__actions--single { grid-template-columns: 1fr; }
 
 /* Phone box: dialling code on the left, divided by a line, then the number */
 .phone-input {
@@ -1178,6 +1237,9 @@ a.sheet__btn { display: grid; place-items: center; text-decoration: none; }
   .onboarding__title { font-size: 22px; line-height: 28px; }
   .onboarding__subtitle { font-size: 16px; }
   .onboarding__submit { margin-top: 32px; }
+  .region-cards { grid-template-columns: 1fr; }
+  .camera { min-height: 280px; }
+  .camera__oval { width: 210px; height: 210px; }
   .rule-card__meta, .detail-note { text-align: left; }
   .wallet-card { padding: 20px; }
   .wallet-card__balance { font-size: 22px; }
