@@ -1,0 +1,51 @@
+{% extends "app_base.html" %}
+{% load static %}
+{% comment %}
+  Complete KYC page (Figma "KYC" frames): the step list on the left, the current step on the right.
+  Each step template fills `step_body`, and sets `previous_url` / `skip_url` for the top links.
+{% endcomment %}
+
+{% block title %}Complete KYC{% endblock %}
+{% block nav_dashboard %}is-active{% endblock %}
+{% block messages %}{% endblock %}
+{% block setup_prompt %}{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page__head">
+    <h1 class="page__title">Complete KYC</h1>
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="{% url 'accounts:welcome' %}">Dashboard</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+      <span aria-current="page">Onboarding</span>
+    </nav>
+  </div>
+
+  {% include "partials/messages.html" %}
+
+  <section class="panel onboarding">
+    <aside class="onboarding__side">
+      <img class="onboarding__art" src="{% static 'img/kyc-id-card.png' %}" width="144" height="144" alt="">
+      <ol class="onboarding__steps" aria-label="Verification steps">
+        {% for step in steps %}
+          <li class="onboarding__step onboarding__step--{{ step.state }}" {% if step.state == "current" %}aria-current="step"{% endif %}>
+            {% if step.state == "todo" %}{% include "partials/icons/step-todo.html" with size=27 %}{% else %}{% include "partials/icons/step-current.html" with size=27 %}{% endif %}
+            <span>{{ step.label }}{% if step.state == "done" %}<span class="visually-hidden"> (done)</span>{% endif %}</span>
+          </li>
+        {% endfor %}
+      </ol>
+      <p class="onboarding__note">{% block side_note %}We’ll use this number for verification and messages about your account.{% endblock %}</p>
+    </aside>
+
+    <div class="onboarding__main">
+      <div class="onboarding__nav">
+        <a href="{% block previous_url %}{% url 'accounts:welcome' %}{% endblock %}">{% include "partials/icons/chevron-left.html" with size=20 %}Previous</a>
+        <a class="onboarding__skip" href="{% block skip_url %}{% url 'accounts:welcome' %}{% endblock %}">Skip step{% include "partials/icons/chevron-right.html" with size=20 %}</a>
+      </div>
+      <div class="onboarding__card">
+        {% block step_body %}{% endblock %}
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

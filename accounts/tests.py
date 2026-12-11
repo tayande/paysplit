@@ -151,3 +151,58 @@ class AuthFlowTests(TestCase):
         self.make_verified_user()
         self.client.post(reverse("accounts:password_reset"), {"email": "ok@example.com"})
         self.assertEqual(len(mail.outbox), 1)
+
+class ProfileBasicsTests(TestCase):
+    """Complete KYC step 1: country and phone number (PRD FR-03)."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="ada@example.com", password="Str0ng-pass-2026", first_name="Ada", last_name="Obi",
+            email_verified_at=timezone.now(),
+        )
+        self.client.force_login(self.user)
+        self.url = reverse("accounts:onboarding_profile")
+
+    def test_page_needs_login(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(self.url).status_code, 302)
+
+    def test_nigerian_number_is_saved_in_one_format(self):
+        for typed in ("0803 456 7890", "803 456 7890", "+2348034567890"):
+            response = self.client.post(self.url, {"country": "NG", "phone_number": typed})
+            self.assertRedirects(response, self.url)
+            self.user.refresh_from_db()
+            self.assertEqual((self.user.country, self.user.phone_number), ("NG", "+2348034567890"))
+
+    def test_number_must_match_the_country(self):
+        response = self.client.post(self.url, {"country": "NG", "phone_number": "+44 7911 123456"})
+        self.assertContains(response, "valid mobile number for the country")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.phone_number, "")
+
+    def test_invalid_number_is_refused(self):
+        for typed in ("12345", "not a number"):
+            response = self.client.post(self.url, {"country": "NG", "phone_number": typed})
+            self.assertContains(response, "valid mobile number")
+
+    def test_other_supported_country(self):
+        self.client.post(self.url, {"country": "GB", "phone_number": "07400 123456"})
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.country, self.user.phone_number), ("GB", "+447400123456"))
+
+    def test_unsupported_country_is_refused(self):
+        response = self.client.post(self.url, {"country": "XX", "phone_number": "0803 456 7890"})
+        self.assertContains(response, "Select a valid choice")
+
+    def test_saved_number_is_shown_without_country_code(self):
+        self.user.country, self.user.phone_number = "NG", "+2348034567890"
+        self.user.save()
+        response = self.client.get(self.url)
+        self.assertContains(response, 'value="803 456 7890"')
+
+    def test_setup_prompt_shows_until_kyc_is_approved(self):
+        destinations = reverse("destinations:list")
+        self.assertContains(self.client.get(destinations), "Continue setup")
+        self.user.kyc_status = User.KYC_APPROVED
+        self.user.save()
+        self.assertNotContains(self.client.get(destinations), "Continue setup")

@@ -1,3 +1,4 @@
+import phonenumbers
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
@@ -5,7 +6,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from . import services
-from .forms import LoginForm, SignUpForm
+from .forms import DIAL_CODES, SUPPORTED_COUNTRIES, LoginForm, ProfileBasicsForm, SignUpForm
 from .models import User
 
 PENDING_KEY = "pending_verification_user_id"
@@ -114,3 +115,57 @@ def logout_view(request):
 @login_required
 def welcome_view(request):
     return render(request, "accounts/welcome.html")
+
+# ---------- Onboarding: Complete KYC ----------
+
+def _national_number(user):
+    """The saved number without its country code, for the phone box, e.g. 803 456 7890."""
+    if not user.phone_number:
+        return ""
+    number = phonenumbers.parse(user.phone_number, None)
+    return phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.NATIONAL).lstrip("0")
+
+
+def onboarding_steps(user, current):
+    """The Complete KYC step list on the left: each step is done, current or still to do."""
+    profile_done = bool(user.country and user.phone_number)
+    kyc_done = user.is_kyc_approved
+    steps = [
+        ("profile", "Profile Basics", profile_done),
+        ("identity", "Identity Verification", kyc_done),
+        ("liveness", "Biometrics Liveness", kyc_done),
+    ]
+    return [
+        {"label": label, "state": "current" if key == current else ("done" if done else "todo")}
+        for key, label, done in steps
+    ]
+
+
+@login_required
+def onboarding_profile_view(request):
+    """
+    Step 1 of Complete KYC (Figma "KYC"): Profile Basics, country and phone number (PRD FR-03).
+    Skip step leaves it for later; the onboarding prompt brings the user back (FR-02).
+    """
+    user = request.user
+    initial = {"country": user.country or "NG", "phone_number": _national_number(user)}
+    form = ProfileBasicsForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        user.country = form.cleaned_data["country"]
+        user.phone_number = form.cleaned_data["phone_number"]
+        user.save(update_fields=["country", "phone_number"])
+        # Identity verification is the next step; until it exists, the user stays here and sees the profile saved
+        messages.success(request, "Profile saved. Identity verification is the next step.")
+        return redirect("accounts:onboarding_profile")
+
+    selected = form["country"].value() or "NG"
+    return render(
+        request,
+        "accounts/onboarding_profile.html",
+        {
+            "form": form,
+            "countries": SUPPORTED_COUNTRIES,
+            "dial_code": DIAL_CODES.get(selected, "+234"),
+            "steps": onboarding_steps(user, "profile"),
+        },
+    )
