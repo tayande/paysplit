@@ -40,6 +40,11 @@ class User(AbstractUser):
     phone_number = models.CharField(max_length=20, blank=True)
     country = models.CharField(max_length=2, blank=True)
 
+    # Income details from the setup ("Salary Income Source"): used for the next split date and reminders (FR-08)
+    employer = models.CharField(max_length=100, blank=True)
+    expected_salary_kobo = models.BigIntegerField(null=True, blank=True)
+    payday_day = models.PositiveSmallIntegerField(null=True, blank=True)  # day of the month, 1 to 31
+
     # Identity verification (KYC) status, using the PRD's statuses (FR-05).
     # Money can only move once this is "approved" (FR-06); the KYC flow itself comes with the KYC feature.
     KYC_NOT_STARTED = "not_started"

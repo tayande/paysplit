@@ -20,7 +20,10 @@
 
   <div class="app-bar__tools">
     <span class="tool-btn" aria-hidden="true">{% include "partials/icons/search.html" with size=20 %}</span>
-    <span class="tool-btn" aria-hidden="true">{% include "partials/icons/notification.html" with size=20 %}</span>
+    <a class="tool-btn" href="{% url 'notifications:list' %}" aria-label="Notifications{% if unread_count %}, {{ unread_count }} unread{% endif %}">
+      {% include "partials/icons/notification.html" with size=20 %}
+      {% if unread_count %}<span class="tool-btn__badge" aria-hidden="true">{% if unread_count > 9 %}9+{% else %}{{ unread_count }}{% endif %}</span>{% endif %}
+    </a>
     <details class="profile">
       <summary class="profile__pill">
         <span class="profile__avatar" aria-hidden="true">{{ request.user.first_name|first|upper }}</span>
