@@ -6,13 +6,14 @@ whether it arrives by webhook, by sync, or both (PRD FR-07, FR-28).
 import logging
 import uuid
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from ledger.services import get_external_account, get_provider_fees_account, get_salary_account, post_transaction
 
 from .models import SalaryAccount, SalaryCredit
-from .provider import ProviderError
+from .provider import Credit, ProviderError
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +63,7 @@ def open_salary_account(user, provider, id_type, id_number):
     return account
 
 
-def record_credit(salary_account, credit):
+def record_credit(salary_account, credit, simulated=False):
     """
     Record one confirmed salary payment in the ledger, once. Returns True if it was new.
 
@@ -92,6 +93,7 @@ def record_credit(salary_account, credit):
                 sender_name=credit.sender_name[:150],
                 paid_at=credit.paid_at,
                 ledger_transaction=ledger_transaction,
+                is_simulated=simulated,
             )
     except IntegrityError:
         # Another request recorded this same payment a moment earlier; nothing more to do
@@ -110,6 +112,36 @@ def sync_salary_credits(salary_account, provider):
     salary_account.last_synced_at = timezone.now()
     salary_account.save(update_fields=["last_synced_at", "updated_at"])
     return new
+
+
+class SandboxOnly(Exception):
+    """Simulated payments are refused outside sandbox mode."""
+
+
+def simulate_salary_credit(salary_account, amount_kobo, sender_name="Sandbox employer"):
+    """
+    Sandbox only: record a test salary payment, as if the employer had paid into the salary account.
+
+    The payment provider's test mode has no API to fake an incoming bank transfer, so staff use this to
+    test and demo the salary flow. It goes through record_credit, exactly like a real payment, and is
+    marked as simulated. Returns the SalaryCredit.
+    """
+    if not settings.PAYMENTS_SANDBOX:
+        raise SandboxOnly("Simulated salary payments are only allowed with sandbox (test) keys.")
+    if salary_account.status != SalaryAccount.ACTIVE:
+        raise ValueError("The salary account is not active.")
+    if amount_kobo <= 0:
+        raise ValueError("The amount must be more than zero.")
+
+    credit = Credit(
+        credit_id=f"SIM-{uuid.uuid4().hex[:20]}",
+        amount_kobo=amount_kobo,
+        fee_kobo=0,
+        sender_name=sender_name,
+        paid_at=timezone.now(),
+    )
+    record_credit(salary_account, credit, simulated=True)
+    return SalaryCredit.objects.get(provider_credit_id=credit.credit_id)
 
 
 def salary_received_kobo(user):

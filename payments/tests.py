@@ -170,6 +170,35 @@ class SalaryAccountTests(TestCase):
         self.assertEqual(balance_of(get_salary_account(self.user)), 3000)
 
 
+class SimulatedSalaryTests(TestCase):
+    def setUp(self):
+        FakeSalaryProvider.fail_create = False
+        self.user = make_user()
+        self.account = services.open_salary_account(self.user, FakeSalaryProvider(), "bvn", "22222222222")
+
+    @override_settings(PAYMENTS_SANDBOX=True)
+    def test_simulated_salary_goes_through_the_ledger_and_is_marked(self):
+        credit = services.simulate_salary_credit(self.account, 25000000)
+        self.assertTrue(credit.is_simulated)
+        self.assertTrue(credit.ledger_transaction.reference.startswith("SAL-SIM-"))
+        self.assertEqual(balance_of(get_salary_account(self.user)), 25000000)
+        self.assertEqual(balance_of(get_external_account()), -25000000)
+
+    @override_settings(PAYMENTS_SANDBOX=False)
+    def test_refused_with_live_keys(self):
+        with self.assertRaises(services.SandboxOnly):
+            services.simulate_salary_credit(self.account, 25000000)
+        self.assertEqual(SalaryCredit.objects.count(), 0)
+
+    @override_settings(PAYMENTS_SANDBOX=True)
+    def test_refused_for_zero_or_inactive_account(self):
+        with self.assertRaises(ValueError):
+            services.simulate_salary_credit(self.account, 0)
+        self.account.status = SalaryAccount.FAILED
+        with self.assertRaises(ValueError):
+            services.simulate_salary_credit(self.account, 100)
+
+
 @override_settings(HEPAID_WEBHOOK_SECRET=WEBHOOK_SECRET)
 @mock.patch("payments.views.get_provider", FakeSalaryProvider)
 class WebhookTests(TestCase):

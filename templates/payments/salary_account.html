@@ -102,7 +102,7 @@
                   <td>{{ credit.ledger_transaction.reference }}</td>
                   <td><span class="row-icon row-icon--in">{% include "partials/icons/money-receive.html" with size=14 %}</span>{{ credit.sender_name|default:"Employer" }}</td>
                   <td>{{ credit.paid_at|default:credit.recorded_at|date:"M j, Y" }} | {{ credit.paid_at|default:credit.recorded_at|date:"g:iA" }}</td>
-                  <td><span class="badge badge--success">Confirmed</span></td>
+                  <td>{% if credit.is_simulated %}<span class="badge badge--info">Simulated</span>{% else %}<span class="badge badge--success">Confirmed</span>{% endif %}</td>
                   <td class="amount amount--in">{{ credit.amount_kobo|naira }}{% if credit.fee_kobo %} <span class="data-table__muted">(fee {{ credit.fee_kobo|naira }})</span>{% endif %}</td>
                 </tr>
               {% empty %}
