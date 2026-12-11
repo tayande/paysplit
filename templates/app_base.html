@@ -26,10 +26,13 @@
         <span class="profile__avatar" aria-hidden="true">{{ request.user.first_name|first|upper }}</span>
         <span>{{ request.user.first_name }}</span>
       </summary>
-      <form class="profile__menu" method="post" action="{% url 'accounts:logout' %}">
-        {% csrf_token %}
-        <button type="submit">Log out</button>
-      </form>
+      <div class="profile__menu">
+        <a href="{% url 'payments:salary_account' %}">Salary account</a>
+        <form method="post" action="{% url 'accounts:logout' %}">
+          {% csrf_token %}
+          <button type="submit">Log out</button>
+        </form>
+      </div>
     </details>
   </div>
 </header>

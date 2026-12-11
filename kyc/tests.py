@@ -115,6 +115,22 @@ class KycFlowTests(TestCase):
         response = self.client.post(reverse("kyc:liveness"), {"selfie": "not a photo"})
         self.assertContains(response, "did not receive a clear photo")
 
+    def test_approval_opens_the_salary_account(self):
+        from payments.models import SalaryAccount
+        from payments.provider import CollectionAccount
+
+        provider = mock.Mock(name="hepaid")
+        provider.name = "fake"
+        provider.create_collection_account.return_value = CollectionAccount("Wema bank", "035", "4004277846", "Ada Obi")
+        with mock.patch("kyc.views.get_payment_provider", return_value=provider):
+            self.submit_id()
+            self.client.post(reverse("kyc:liveness"), {"selfie": SELFIE})
+        account = SalaryAccount.objects.get(user=self.user)
+        self.assertEqual((account.status, account.account_number), ("active", "4004277846"))
+        args = provider.create_collection_account.call_args.args
+        self.assertEqual(args[3:], ("bvn", TEST_BVN))  # the number is used here, then dropped
+        self.assertContains(self.client.get(reverse("kyc:liveness")), "Wema bank 4004277846")
+
     def test_approval_unlocks_moving_money(self):
         self.submit_id()
         self.client.post(reverse("kyc:liveness"), {"selfie": SELFIE})

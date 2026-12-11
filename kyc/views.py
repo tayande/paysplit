@@ -7,6 +7,9 @@ from django.core.cache import cache
 from django.shortcuts import redirect, render
 
 from accounts.views import onboarding_steps
+from payments import get_provider as get_payment_provider
+from payments.models import SalaryAccount
+from payments.services import open_salary_account
 
 from . import services
 from .forms import IdentityForm
@@ -91,6 +94,7 @@ def liveness_view(request):
         context.update({"approved": True, "steps": onboarding_steps(request.user, "done")})
         latest = services.latest_verification(request.user)
         context["id_label"] = latest.get_id_type_display() if latest else "ID"
+        context["salary_account"] = SalaryAccount.objects.filter(user=request.user).first()
         return render(request, "kyc/liveness.html", context)
 
     number = request.session.get(SESSION_NUMBER)
@@ -114,6 +118,9 @@ def liveness_view(request):
                 context["error"] = "Verification is temporarily unavailable. Please try again in a moment."
             else:
                 if verification.status == KycVerification.APPROVED:
+                    # Open the salary account now, while the BVN/NIN is still in the session (PRD FR-07);
+                    # the number is then dropped and never stored
+                    open_salary_account(request.user, get_payment_provider(), verification.id_type, number)
                     _clear_session(request)
                     return redirect("kyc:liveness")
                 if verification.status == KycVerification.REJECTED:

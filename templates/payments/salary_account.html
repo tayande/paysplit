@@ -1,0 +1,125 @@
+{% extends "app_base.html" %}
+{% load money humanize %}
+{% comment %}
+  The user's salary account (PRD FR-07). Not a Figma screen of its own: it reuses the "Account Details"
+  card from "Profile & Setting" and the table style of the other pages. The dashboard will show it too.
+{% endcomment %}
+
+{% block title %}Salary Account{% endblock %}
+{% block messages %}{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page__head">
+    <h1 class="page__title">Salary Account</h1>
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="{% url 'accounts:welcome' %}">Dashboard</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+      <span aria-current="page">Salary Account</span>
+    </nav>
+  </div>
+
+  {% include "partials/messages.html" %}
+
+  <section class="panel">
+    <div class="beneficiary-layout">
+      <aside class="side-card">
+        <article class="metric">
+          <h2 class="metric__label">Salary account balance</h2>
+          <p class="metric__value">{{ balance|naira }}</p>
+          <p class="metric__hint">Total salary received: {{ received|naira }}</p>
+        </article>
+
+        <div class="details-card">
+          {% if account.status == "active" %}
+            <div class="details-card__row details-card__row--number">
+              <div>
+                <p class="details-card__label">Account Number:</p>
+                <p class="details-card__number">{{ account.account_number }}</p>
+              </div>
+              <div class="details-card__tools">
+                <button type="button" class="icon-btn" data-copy="{{ account.account_number }}" aria-label="Copy account number">{% include "partials/icons/copy.html" with size=24 %}</button>
+              </div>
+            </div>
+            <p class="details-card__copied" data-copied aria-live="polite"></p>
+            <div class="details-card__row">
+              <p class="details-card__label">Account Name:</p>
+              <p class="details-card__value">{{ account.account_name }}</p>
+            </div>
+            <div class="details-card__row">
+              <p class="details-card__label">Bank Name:</p>
+              <p class="details-card__value">{{ account.bank_name }}</p>
+            </div>
+            <div class="details-card__row">
+              <p class="details-card__label">Status</p>
+              <p class="details-card__value"><span class="salary-status salary-status--active">Active</span></p>
+            </div>
+            <p class="salary-note">Give these details to your employer or payroll team. Salary paid here is split by your rules once it is confirmed.</p>
+          {% elif request.user.is_kyc_approved %}
+            {# Failed earlier, or approved before salary accounts existed: the user re-enters the verified number #}
+            <p class="details-card__label">Status</p>
+            <p class="details-card__value"><span class="salary-status salary-status--failed">Not created yet</span></p>
+            <p class="salary-note">{% if account.status == "failed" %}Your salary account could not be created with the payment provider.{% else %}Create your salary account to start receiving salary.{% endif %} Enter the {{ verification.get_id_type_display|default:"ID" }} you verified with ({{ verification.id_number_masked }}). It is used only for this request and not stored.</p>
+            <form class="salary-retry" method="post" action="{% url 'payments:retry' %}">
+              {% csrf_token %}
+              <label class="visually-hidden" for="retry-number">{{ verification.get_id_type_display|default:"ID" }} number</label>
+              <input id="retry-number" type="text" name="number" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="11 digits">
+              <button class="btn-action" type="submit">{% if account.status == "failed" %}Try again{% else %}Create salary account{% endif %}</button>
+            </form>
+          {% else %}
+            <p class="details-card__label">Status</p>
+            <p class="details-card__value"><span class="salary-status salary-status--pending">Not available yet</span></p>
+            <p class="salary-note">Your salary account is created as soon as your identity verification is approved.</p>
+            <a class="btn-action" href="{% url 'accounts:onboarding_profile' %}">Continue setup</a>
+          {% endif %}
+        </div>
+      </aside>
+
+      <section class="table-card table-card--first" aria-labelledby="credits-title">
+        <div class="table-card__tools">
+          <h2 class="table-card__title" id="credits-title">Salary payments received</h2>
+          {% if account.status == "active" %}
+            <form class="salary-actions" method="post" action="{% url 'payments:sync' %}">
+              {% csrf_token %}
+              <button class="btn-outline" type="submit">Check for new payments</button>
+            </form>
+          {% endif %}
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Reference</th>
+                <th scope="col">From</th>
+                <th scope="col">Date</th>
+                <th scope="col">Status</th>
+                <th scope="col">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for credit in credits %}
+                <tr>
+                  <td>{{ credit.ledger_transaction.reference }}</td>
+                  <td><span class="row-icon row-icon--in">{% include "partials/icons/money-receive.html" with size=14 %}</span>{{ credit.sender_name|default:"Employer" }}</td>
+                  <td>{{ credit.paid_at|default:credit.recorded_at|date:"M j, Y" }} | {{ credit.paid_at|default:credit.recorded_at|date:"g:iA" }}</td>
+                  <td><span class="badge badge--success">Confirmed</span></td>
+                  <td class="amount amount--in">{{ credit.amount_kobo|naira }}{% if credit.fee_kobo %} <span class="data-table__muted">(fee {{ credit.fee_kobo|naira }})</span>{% endif %}</td>
+                </tr>
+              {% empty %}
+                <tr><td class="data-table__empty" colspan="5">No salary received yet. Payments appear here once your employer pays into this account and the bank confirms it.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="table-card__foot">
+          <p class="table-card__count">{% if account.last_synced_at %}Last checked with the bank {{ account.last_synced_at|naturaltime }}{% else %}Showing {{ credits|length }} payment{{ credits|length|pluralize }}{% endif %}</p>
+        </div>
+      </section>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+  {% load static %}<script src="{% static 'js/destinations.js' %}" defer></script>
+{% endblock %}

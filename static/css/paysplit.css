@@ -607,6 +607,15 @@ a { color: inherit; }
   background: var(--white);
   box-shadow: var(--shadow-xl);
 }
+.profile__menu a {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: #171918;
+  text-decoration: none;
+}
+.profile__menu a:hover { background: var(--gray-50); }
 .profile__menu button {
   width: 100%;
   padding: 8px 10px;
@@ -1190,6 +1199,32 @@ a.sheet__btn { display: grid; place-items: center; text-decoration: none; }
 .approved__title { margin: 0; font-size: 24px; font-weight: 400; letter-spacing: -0.04em; color: #232323; }
 .approved__subtitle { margin: 8px 0 0; font-size: 16px; line-height: 24px; color: #6C6C6C; }
 .sheet__actions--single { grid-template-columns: 1fr; }
+.approved__note { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: #F2F8FF; font-size: 14px; color: #171918; }
+
+/* ----- Salary account page (not in Figma; built from the Account Details card on "Profile & Setting") ----- */
+.salary-status { display: inline-flex; align-items: center; height: 25px; padding: 0 8px; border-radius: 13px; font-size: 12px; }
+.salary-status--active { background: #EEF5F0; color: #589E67; }
+.salary-status--pending { background: #FFF6E5; color: #B54708; }
+.salary-status--failed { background: #FEF3F2; color: #B42318; }
+.salary-note { margin: 12px 0 0; font-size: 14px; line-height: 20px; color: var(--ui-600); }
+.salary-retry { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.salary-retry input { height: 48px; padding: 0 14px; border: 1px solid var(--ui-300); border-radius: 12px; font: inherit; font-size: 16px; }
+.salary-actions { display: flex; align-items: center; gap: 12px; }
+.salary-actions form { margin: 0; }
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  height: 37px;
+  padding: 0 14px;
+  border: 1px solid var(--blue-500);
+  border-radius: 12px;
+  background: var(--white);
+  font: inherit;
+  font-size: 14px;
+  color: var(--blue-500);
+  cursor: pointer;
+}
+.btn-outline:hover { background: #F2F8FF; }
 
 /* Phone box: dialling code on the left, divided by a line, then the number */
 .phone-input {
