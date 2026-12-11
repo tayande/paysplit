@@ -1,0 +1,162 @@
+{% extends "app_base.html" %}
+{% load money humanize %}
+{% comment %}
+  Split Rules (Figma "Split Rules"): the allocation card measured against the latest salary, and the rules table.
+  Run Now and Split History are not in Figma; they sit beside "Add New Rule" in the same button style.
+{% endcomment %}
+
+{% block title %}Split Rules{% endblock %}
+{% block nav_splits %}is-active{% endblock %}
+{% block messages %}{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page__head page__head--actions">
+    <div>
+      <h1 class="page__title">Split Rules</h1>
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="{% url 'accounts:welcome' %}">Dashboard</a>
+        <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+        <span aria-current="page">Split Rules</span>
+      </nav>
+    </div>
+    <div class="page__actions">
+      <a class="btn-outline" href="{% url 'splits:history' %}">Split History</a>
+      {% if unsplit %}<a class="btn-outline" href="{% url 'splits:run_now' %}">Run Now</a>{% endif %}
+      <a class="btn-add" href="{% url 'splits:rule_create' %}">{% include "partials/icons/add.html" with size=16 %}Add New Rule</a>
+    </div>
+  </div>
+
+  {% include "partials/messages.html" %}
+
+  <section class="panel">
+    <article class="alloc-card">
+      {% if summary.baseline %}
+        <div class="alloc-card__top">
+          <div>
+            <p class="alloc-card__label">Monthly Salary Baseline</p>
+            <p class="alloc-card__baseline">{{ summary.baseline|naira }}</p>
+            <p class="alloc-card__hint">Your most recent salary</p>
+          </div>
+          <dl class="alloc-card__figures">
+            <div><dt>Total Allocated</dt><dd>{{ summary.allocated|naira }}</dd></div>
+            <div><dt>Spend Account Remainder</dt><dd class="is-green">{{ summary.remainder|naira }}</dd></div>
+          </dl>
+        </div>
+        <div class="alloc-card__progress-row">
+          <p>Allocation Progress:<strong>{{ summary.percent }}% of Salary</strong></p>
+          <p>{{ summary.remainder|naira }} unallocated</p>
+        </div>
+        <div class="alloc-bar" role="img" aria-label="Active rules take {{ summary.percent }}% of your salary">
+          {% for segment in summary.segments %}
+            <span class="alloc-bar__segment" style="width: {{ segment.width|stringformat:'.4f' }}%; --colour: {{ segment.colour }}" title="{{ segment.name }}: {{ segment.amount|naira }}"></span>
+          {% endfor %}
+        </div>
+        <ul class="alloc-legend">
+          {% for segment in summary.segments %}
+            <li><span class="alloc-legend__dot" style="background: {{ segment.colour }}"></span>{{ segment.name }}</li>
+          {% endfor %}
+          <li><span class="alloc-legend__dot alloc-legend__dot--rest"></span>Spend Balance</li>
+        </ul>
+      {% else %}
+        <div class="alloc-card__top">
+          <div>
+            <p class="alloc-card__label">Monthly Salary Baseline</p>
+            <p class="alloc-card__baseline">No salary yet</p>
+            <p class="alloc-card__hint">Once your first salary arrives, this shows how much your active rules take from it.</p>
+          </div>
+        </div>
+      {% endif %}
+    </article>
+
+    <section class="table-card" aria-labelledby="rules-title">
+      <div class="table-card__tools">
+        <h2 class="table-card__title" id="rules-title">All Salary Rules</h2>
+        <form class="table-card__filters" method="get" action="{% url 'splits:rules' %}">
+          <label class="search-box">
+            <span class="visually-hidden">Search rules</span>
+            {% include "partials/icons/search.html" with size=20 %}
+            <input type="search" name="q" value="{{ search }}" placeholder="Search">
+          </label>
+          <div class="segmented" role="group" aria-label="Filter by status">
+            {% for value, label in filters %}
+              <button class="segmented__item {% if rule_filter == value %}is-active{% endif %}" type="submit" name="status" value="{{ value }}" aria-pressed="{% if rule_filter == value %}true{% else %}false{% endif %}">{{ label }}</button>
+            {% endfor %}
+          </div>
+        </form>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          {# Column widths follow the Figma table: 306 / 357 / 116 / 192 / 165 / rest #}
+          <colgroup>
+            <col style="width: 22.6%"><col style="width: 26.4%"><col style="width: 8.6%"><col style="width: 14.2%"><col style="width: 12.2%"><col>
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Rule Name</th>
+              <th scope="col">Destination</th>
+              <th scope="col">Method</th>
+              <th scope="col">Date Created</th>
+              <th scope="col">Allocated This Month</th>
+              <th scope="col" class="data-table__right">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              {% with rule=row.rule %}
+              <tr>
+                <td>
+                  {{ rule.name }}
+                  {% if rule.status != "active" %}<span class="chip chip--{{ rule.status }}">{{ rule.get_status_display }}</span>{% endif %}
+                  <span class="data-table__muted rule-priority">Priority {{ rule.priority }}</span>
+                </td>
+                <td>{% if rule.wallet %}{{ rule.wallet.name }} (wallet){% else %}{{ rule.beneficiary.name }} ({{ rule.beneficiary.bank_name }}){% endif %}</td>
+                <td>{{ rule.method_display }}</td>
+                <td>{{ rule.created_at|date:"M j, Y" }} | {{ rule.created_at|date:"g:iA" }}</td>
+                <td class="amount">{{ row.this_month|naira }}</td>
+                <td class="data-table__right">
+                  <span class="row-actions">
+                    <form method="post" action="{% url 'splits:rule_toggle' rule.pk %}">
+                      {% csrf_token %}
+                      {% if rule.status == "active" %}
+                        <button type="submit" aria-label="Pause {{ rule.name }}" title="Pause">{% include "partials/icons/pause.html" with size=20 %}</button>
+                      {% else %}
+                        <button type="submit" aria-label="Activate {{ rule.name }}" title="Activate">{% include "partials/icons/play.html" with size=20 %}</button>
+                      {% endif %}
+                    </form>
+                    <a href="{% url 'splits:rule_edit' rule.pk %}" aria-label="Edit {{ rule.name }}" title="Edit">{% include "partials/icons/edit-square.html" with size=20 %}</a>
+                    <a class="row-actions__danger" href="{% url 'splits:rule_delete' rule.pk %}" aria-label="Delete {{ rule.name }}" title="Delete">{% include "partials/icons/trash.html" with size=20 %}</a>
+                  </span>
+                </td>
+              </tr>
+              {% endwith %}
+            {% empty %}
+              <tr>
+                <td class="data-table__empty" colspan="6">
+                  {% if search %}No rules match this search.{% elif rule_filter != "all" %}No {{ rule_filter }} rules.{% else %}No split rules yet. Add a rule to send part of each salary to a wallet or a beneficiary.{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-card__foot">
+        <p class="table-card__count">Showing {{ rows|length }} of {{ page.paginator.count|intcomma }} rule{{ page.paginator.count|pluralize }}</p>
+        {% if page.paginator.num_pages > 1 %}{% include "destinations/pagination_links.html" %}{% endif %}
+      </div>
+    </section>
+  </section>
+</div>
+{% endblock %}
+
+{% block modal %}
+  {% if rule_form %}{% include "splits/rule_form_modal.html" with form=rule_form %}{% endif %}
+  {% if delete_rule %}{% include "splits/rule_delete_modal.html" %}{% endif %}
+  {% if run_now %}{% include "splits/run_now_modal.html" %}{% endif %}
+{% endblock %}
+
+{% block scripts %}
+  {% load static %}<script src="{% static 'js/splits.js' %}" defer></script>
+{% endblock %}

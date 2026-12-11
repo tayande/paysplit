@@ -13,6 +13,7 @@ Money movements (all in the ledger, with fixed references so nothing can happen 
                     Payouts in transit -> External. If it fails, Payouts in transit -> Salary (money back).
 """
 from dataclasses import dataclass
+from decimal import Decimal
 
 from django.db import transaction
 from django.utils import timezone
@@ -221,3 +222,68 @@ def _update_status(execution):
     if status != SplitExecution.PENDING and execution.finished_at is None:
         execution.finished_at = timezone.now()
     execution.save(update_fields=["status", "finished_at"])
+
+
+# ---------- Managing rules (the Split Rules page) ----------
+
+def save_rule(user, data, status, rule=None):
+    """Create a rule, or update `rule`, from the form's cleaned data."""
+    rule = rule or SplitRule(user=user)
+    rule.name = data["name"]
+    rule.priority = data["priority"]
+    rule.wallet = data["wallet"] if data["destination_type"] == "wallet" else None
+    rule.beneficiary = data["beneficiary"] if data["destination_type"] == "beneficiary" else None
+    rule.amount_type = data["amount_type"]
+    rule.fixed_kobo = data["fixed_kobo"]
+    rule.percent = data["percent"]
+    rule.status = status
+    rule.save()
+    return rule
+
+
+def active_percent_total(user, exclude=None):
+    """The sum of the user's active percentage rules (leaving out `exclude`, the rule being edited)."""
+    rules = SplitRule.objects.filter(user=user, status=SplitRule.ACTIVE, amount_type=SplitRule.PERCENTAGE)
+    if exclude is not None:
+        rules = rules.exclude(pk=exclude.pk)
+    return sum((rule.percent for rule in rules), Decimal("0"))
+
+
+def allocated_this_month(rule):
+    """Money this rule has sent this calendar month (paid, or on its way to the bank)."""
+    start = timezone.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    items = rule.items.filter(created_at__gte=start, status__in=[SplitItem.SUCCESSFUL, SplitItem.PENDING])
+    return sum(item.amount_kobo for item in items)
+
+
+# Colours for the allocation bar, in rule order (from the Split Rules design)
+SEGMENT_COLOURS = ["#33A7F5", "#33F5F1", "#121212", "#0C466D", "#0F3795"]
+
+
+def allocation_summary(user):
+    """
+    The card at the top of the Split Rules page. The baseline is the user's most recent salary
+    (no salary yet: nothing to measure against). The bar shows what the active rules would take from it.
+    """
+    last = SalaryCredit.objects.filter(salary_account__user=user).order_by("-recorded_at").first()
+    if last is None:
+        return {"baseline": None}
+    baseline = last.amount_kobo
+    plan, left = plan_split(user, baseline, baseline)
+    segments = [
+        {
+            "name": planned.rule.name,
+            "amount": planned.amount_kobo,
+            "width": planned.amount_kobo * 100 / baseline,
+            "colour": SEGMENT_COLOURS[index % len(SEGMENT_COLOURS)],
+        }
+        for index, planned in enumerate(p for p in plan if p.will_pay)
+    ]
+    allocated = baseline - left
+    return {
+        "baseline": baseline,
+        "allocated": allocated,
+        "remainder": left,
+        "percent": allocated * 100 // baseline,
+        "segments": segments,
+    }

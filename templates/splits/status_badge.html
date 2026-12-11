@@ -1,0 +1,2 @@
+{# Status colours: green done, blue waiting, amber partly done, red failed, grey skipped #}
+<span class="badge badge--{% if status == 'successful' %}success{% elif status == 'pending' %}info{% elif status == 'partially_completed' %}warning{% elif status == 'failed' %}danger{% else %}muted{% endif %}">{{ label }}</span>

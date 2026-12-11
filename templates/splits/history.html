@@ -1,0 +1,62 @@
+{% extends "app_base.html" %}
+{% load money humanize %}
+{% comment %}Split history: every run of the rules, newest first. Not in Figma; same page and table style.{% endcomment %}
+
+{% block title %}Split History{% endblock %}
+{% block nav_splits %}is-active{% endblock %}
+{% block messages %}{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page__head">
+    <h1 class="page__title">Split History</h1>
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="{% url 'accounts:welcome' %}">Dashboard</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+      <a href="{% url 'splits:rules' %}">Split Rules</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+      <span aria-current="page">History</span>
+    </nav>
+  </div>
+
+  {% include "partials/messages.html" %}
+
+  <section class="panel">
+    <section class="table-card table-card--first" aria-labelledby="history-title">
+      <div class="table-card__tools">
+        <h2 class="table-card__title" id="history-title">All Splits</h2>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Salary</th>
+              <th scope="col">How it ran</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="data-table__right">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for execution in page.object_list %}
+              <tr>
+                <td>{{ execution.created_at|date:"M j, Y" }} | {{ execution.created_at|date:"g:iA" }}</td>
+                <td class="amount">{{ execution.salary_kobo|naira }}</td>
+                <td>{{ execution.get_trigger_display }}</td>
+                <td>{% include "splits/status_badge.html" with status=execution.status label=execution.get_status_display %}</td>
+                <td class="data-table__right"><a class="table-link" href="{% url 'splits:execution' execution.pk %}">View details</a></td>
+              </tr>
+            {% empty %}
+              <tr><td class="data-table__empty" colspan="5">No splits yet. When a salary arrives and you have active rules, it is split automatically and shows here.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-card__foot">
+        <p class="table-card__count">Showing {{ page.object_list|length }} of {{ page.paginator.count|intcomma }} split{{ page.paginator.count|pluralize }}</p>
+        {% if page.paginator.num_pages > 1 %}{% include "destinations/pagination_links.html" %}{% endif %}
+      </div>
+    </section>
+  </section>
+</div>
+{% endblock %}

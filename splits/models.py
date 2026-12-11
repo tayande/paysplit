@@ -10,7 +10,7 @@ from django.conf import settings
 from django.db import models
 
 from destinations.models import Beneficiary, Wallet
-from ledger.money import percent_of
+from ledger.money import format_naira, percent_of
 from payments.models import SalaryCredit
 
 
@@ -25,6 +25,7 @@ class SplitRule(models.Model):
     STATUS_CHOICES = [(DRAFT, "Draft"), (ACTIVE, "Active"), (PAUSED, "Paused")]
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="split_rules")
+    name = models.CharField(max_length=60)  # e.g. "Mother's Monthly Allowance"
     # Exactly one of these two is set: the rule pays a wallet or a beneficiary
     wallet = models.ForeignKey(Wallet, on_delete=models.PROTECT, null=True, blank=True, related_name="split_rules")
     beneficiary = models.ForeignKey(
@@ -61,8 +62,15 @@ class SplitRule(models.Model):
             return self.fixed_kobo
         return percent_of(salary_kobo, self.percent)
 
+    @property
+    def method_display(self):
+        """The Method column: "₦50,000" or "15%"."""
+        if self.amount_type == self.FIXED:
+            return format_naira(self.fixed_kobo).removesuffix(".00")
+        return f"{self.percent.normalize():f}%"
+
     def __str__(self):
-        return f"{self.destination} (priority {self.priority}, {self.status})"
+        return f"{self.name} (priority {self.priority}, {self.status})"
 
 
 class SplitExecution(models.Model):

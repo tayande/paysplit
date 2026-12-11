@@ -71,6 +71,7 @@ class SplitTestCase(TestCase):
     def rule(self, destination, priority, fixed=None, percent=None, status=SplitRule.ACTIVE):
         return SplitRule.objects.create(
             user=self.user,
+            name=f"Rule {priority}",
             wallet=destination if destination in (self.savings, self.rent) else None,
             beneficiary=destination if destination == self.mum else None,
             amount_type=SplitRule.FIXED if fixed is not None else SplitRule.PERCENTAGE,
@@ -296,3 +297,106 @@ class TransferWebhookTests(SplitTestCase):
         self.assertEqual(self.post_event(body).status_code, 200)
         self.assertEqual(SplitItem.objects.get().status, SplitItem.SUCCESSFUL)
         self.assertEqual(len(self.provider.sent), 1)
+
+
+class RulePageTests(SplitTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.user)
+
+    def post_rule(self, **fields):
+        from django.urls import reverse
+
+        data = {"name": "Rent", "priority": "1", "destination_type": "wallet", "wallet": self.rent.pk,
+                "amount_type": "fixed", "value": "30,000", "action": "activate"}
+        data.update(fields)
+        return self.client.post(reverse("splits:rule_create"), data)
+
+    def test_create_active_rule(self):
+        response = self.post_rule()
+        self.assertRedirects(response, "/split-rules/")
+        rule = SplitRule.objects.get()
+        self.assertEqual((rule.status, rule.fixed_kobo, rule.wallet), (SplitRule.ACTIVE, 30_000_00, self.rent))
+
+    def test_save_as_draft(self):
+        self.post_rule(action="draft")
+        self.assertEqual(SplitRule.objects.get().status, SplitRule.DRAFT)
+
+    def test_one_rule_per_destination(self):
+        self.post_rule()
+        response = self.post_rule(name="Rent again")
+        self.assertEqual(SplitRule.objects.count(), 1)
+        self.assertContains(response, "already has a split rule")
+
+    def test_active_percentages_cannot_pass_100(self):
+        self.post_rule(amount_type="percentage", value="70")
+        response = self.post_rule(name="Mum", destination_type="beneficiary", beneficiary=self.mum.pk,
+                                  amount_type="percentage", value="40")
+        self.assertContains(response, "cannot pass 100%")
+        self.post_rule(name="Mum", destination_type="beneficiary", beneficiary=self.mum.pk,
+                       amount_type="percentage", value="40", action="draft")  # a draft may: it pays nothing
+        self.assertEqual(SplitRule.objects.count(), 2)
+
+    def test_bad_percentage(self):
+        response = self.post_rule(amount_type="percentage", value="12.345")
+        self.assertContains(response, "at most 2 decimal places")
+
+    def test_someone_elses_wallet_cannot_be_chosen(self):
+        other = User.objects.create_user(email="bo@example.com", password="Str0ng-pass-2026", first_name="Bo", last_name="K")
+        their_wallet = create_wallet(other, "Theirs", "savings", "green")
+        self.post_rule(wallet=their_wallet.pk)
+        self.assertFalse(SplitRule.objects.exists())
+
+    def test_someone_elses_rule_is_404(self):
+        other = User.objects.create_user(email="bo@example.com", password="Str0ng-pass-2026", first_name="Bo", last_name="K")
+        wallet = create_wallet(other, "Theirs", "savings", "green")
+        rule = SplitRule.objects.create(user=other, name="X", wallet=wallet, amount_type="fixed", fixed_kobo=100, priority=1)
+        self.assertEqual(self.client.get(f"/split-rules/{rule.pk}/edit/").status_code, 404)
+        self.assertEqual(self.client.post(f"/split-rules/{rule.pk}/delete/").status_code, 404)
+
+    def test_pause_and_activate(self):
+        self.post_rule()
+        rule = SplitRule.objects.get()
+        self.client.post(f"/split-rules/{rule.pk}/toggle/")
+        self.assertEqual(SplitRule.objects.get().status, SplitRule.PAUSED)
+        self.client.post(f"/split-rules/{rule.pk}/toggle/")
+        self.assertEqual(SplitRule.objects.get().status, SplitRule.ACTIVE)
+
+    def test_delete_keeps_history(self):
+        self.rule(self.savings, 1, fixed=10_000_00)
+        self.receive_salary()
+        rule = SplitRule.objects.get()
+        self.client.post(f"/split-rules/{rule.pk}/delete/")
+        self.assertFalse(SplitRule.objects.exists())
+        self.assertEqual(SplitItem.objects.get().destination_name, "Savings")
+
+    def test_run_now_preview_then_split(self):
+        self.receive_salary()  # no rules yet: not split
+        self.rule(self.savings, 1, fixed=10_000_00)
+        response = self.client.get("/split-rules/run-now/")
+        self.assertContains(response, "Split Now")
+        self.assertEqual(balance_of(self.savings.ledger_account), 0)  # the preview moves nothing
+        with mock.patch("splits.services.get_provider", lambda: self.provider):
+            response = self.client.post("/split-rules/run-now/")
+        execution = SplitExecution.objects.get()
+        self.assertRedirects(response, f"/split-rules/history/{execution.pk}/")
+        self.assertEqual(execution.trigger, SplitExecution.RUN_NOW)
+        self.assertEqual(balance_of(self.savings.ledger_account), 10_000_00)
+
+    def test_pages_render(self):
+        self.rule(self.savings, 1, percent="20")
+        self.receive_salary()
+        execution = SplitExecution.objects.get()
+        for url in ["/split-rules/", "/split-rules/new/", "/split-rules/history/", f"/split-rules/history/{execution.pk}/"]:
+            self.assertEqual(self.client.get(url).status_code, 200, url)
+        self.assertContains(self.client.get("/split-rules/"), "20% of Salary")
+
+    def test_check_payouts_button(self):
+        self.provider.answer = TransferResult.PENDING
+        self.rule(self.mum, 1, fixed=25_000_00)
+        self.receive_salary()
+        execution = SplitExecution.objects.get()
+        self.provider.transfers[SplitItem.objects.get().reference] = TransferResult(TransferResult.SUCCEEDED)
+        with mock.patch("splits.services.get_provider", lambda: self.provider):
+            self.client.post(f"/split-rules/history/{execution.pk}/check/")
+        self.assertEqual(SplitExecution.objects.get().status, SplitExecution.SUCCESSFUL)

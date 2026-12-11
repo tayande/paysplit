@@ -41,16 +41,18 @@
       <aside class="side-card">
         <article class="metric">
           <h3 class="metric__label">Total Allocated</h3>
-          {# Transfers to beneficiaries start with the split feature, so nothing has been sent yet #}
-          <p class="metric__value">{{ 0|naira }}</p>
+          <p class="metric__value">{{ total_sent|naira }}</p>
           <p class="metric__hint">Cumulative salary split</p>
         </article>
 
         <h3 class="section-title section-title--side">Linked Rule</h3>
         <div class="rule-card rule-card--stacked">
           <p class="rule-card__label">Allocation Method &amp; Value</p>
-          <p class="rule-card__value">No rule yet</p>
-          <p class="rule-card__meta">Split rules are not available yet. Once they are, you can create this beneficiary's rule here.</p>
+          <p class="rule-card__value">{% if rule %}{{ rule.method_display }}{% if rule.status != "active" %} <span class="chip chip--{{ rule.status }}">{{ rule.get_status_display }}</span>{% endif %}{% else %}No rule yet{% endif %}</p>
+          <p class="rule-card__meta">
+            {% if rule %}{{ rule.name }}, priority {{ rule.priority }}. <a href="{% url 'splits:rule_edit' rule.pk %}">Edit rule</a>
+            {% else %}No part of your salary goes to {{ beneficiary.name }} yet. <a href="{% url 'splits:rule_create' %}?beneficiary={{ beneficiary.pk }}">Create a rule</a>{% endif %}
+          </p>
         </div>
 
         <div class="details-card">
@@ -105,13 +107,24 @@
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td class="data-table__empty" colspan="6">No transfers yet. Transfers to {{ beneficiary.name }} appear here once a salary split sends them money.</td>
-              </tr>
+              {% for item in transfers %}
+                <tr>
+                  <td><a class="table-link" href="{% url 'splits:execution' item.execution_id %}">{{ item.reference }}</a></td>
+                  <td>{{ beneficiary.bank_name }} {{ beneficiary.masked_account_number }}</td>
+                  <td><span class="chip">{{ beneficiary.get_category_display }}</span></td>
+                  <td>{{ item.created_at|date:"M j, Y" }} | {{ item.created_at|date:"g:iA" }}</td>
+                  <td>{% include "splits/status_badge.html" with status=item.status label=item.get_status_display %}</td>
+                  <td class="amount amount--out">{{ item.amount_kobo|naira }}</td>
+                </tr>
+              {% empty %}
+                <tr>
+                  <td class="data-table__empty" colspan="6">No transfers yet. Transfers to {{ beneficiary.name }} appear here once a salary split sends them money.</td>
+                </tr>
+              {% endfor %}
             </tbody>
           </table>
         </div>
-        <div class="table-card__foot"><p class="table-card__count">Showing 0 of 0 transfers</p></div>
+        <div class="table-card__foot"><p class="table-card__count">Showing {{ transfers|length }} of {{ transfer_count }} transfer{{ transfer_count|pluralize }}</p></div>
       </section>
     </div>
   </section>
