@@ -44,6 +44,8 @@ class User(AbstractUser):
     employer = models.CharField(max_length=100, blank=True)
     expected_salary_kobo = models.BigIntegerField(null=True, blank=True)
     payday_day = models.PositiveSmallIntegerField(null=True, blank=True)  # day of the month, 1 to 31
+    # Set when the user finishes (or skips) "Configure your Salary Partitions" on the dashboard
+    setup_completed_at = models.DateTimeField(null=True, blank=True)
 
     # Identity verification (KYC) status, using the PRD's statuses (FR-05).
     # Money can only move once this is "approved" (FR-06); the KYC flow itself comes with the KYC feature.

@@ -1,0 +1,152 @@
+{% comment %}
+  "Configure your Salary Partitions" (Figma "dashboard" modals): Income, Wallets, Recipients, Rules.
+  Each step posts to its own address and saves with the same forms as the main pages.
+{% endcomment %}
+<div class="overlay overlay--app">
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+    <header class="sheet__header sheet__header--subtitle">
+      <h2 class="sheet__title" id="setup-title">Configure your Salary Partitions</h2>
+      <p class="sheet__subtitle">Complete {{ setup_steps|length }} steps to activate automated payroll distribution.</p>
+      <form method="post" action="{% url 'dashboard:setup_close' %}">
+        {% csrf_token %}
+        <button class="sheet__close" type="submit" aria-label="Close setup">{% include "partials/icon_close.html" %}</button>
+      </form>
+    </header>
+
+    <ol class="setup-steps">
+      {% for step in setup_steps %}
+        <li class="setup-steps__item is-{{ step.state }}" {% if step.state == "current" %}aria-current="step"{% endif %}>
+          <span class="setup-steps__tile">
+            {% if step.key == "income" %}{% include "partials/icons/step-income.html" with size=24 %}{% elif step.key == "wallets" %}{% include "partials/icons/wallet-bold.html" with size=24 %}{% elif step.key == "recipients" %}{% include "partials/icons/step-recipients.html" with size=24 %}{% else %}{% include "partials/icons/step-rules.html" with size=24 %}{% endif %}
+          </span>
+          <span class="setup-steps__title">{{ step.title }}</span>
+          <span class="setup-steps__hint">{{ step.hint }}</span>
+        </li>
+      {% endfor %}
+    </ol>
+
+    <form method="post" action="{% url 'dashboard:setup' setup_step %}" novalidate
+          {% if setup_step == "recipients" %}data-lookup-url="{% url 'destinations:account_lookup' %}"{% endif %}
+          {% if setup_step == "rules" %}data-rule-form{% endif %}>
+      {% csrf_token %}
+      {% for error in form.non_field_errors %}<p class="field__error sheet__error" role="alert">{{ error }}</p>{% endfor %}
+
+      {% if setup_step == "income" %}
+        <h3 class="setup__heading">Salary Income Source</h3>
+        <div class="sheet__body">
+          <div class="field sheet__wide">
+            <label class="field__label" for="id_employer">{{ form.employer.label }}</label>
+            <input type="text" name="employer" id="id_employer" value="{{ form.employer.value|default:'' }}" maxlength="100" placeholder="e.g Talent Nation" {% if form.employer.errors %}aria-invalid="true"{% endif %} autofocus>
+            {% for error in form.employer.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+          </div>
+          <div class="field">
+            <label class="field__label" for="id_salary">{{ form.salary.label }}</label>
+            <input type="text" name="salary" id="id_salary" value="{{ form.salary.value|default:'' }}" inputmode="decimal" placeholder="e.g ₦850,000" {% if form.salary.errors %}aria-invalid="true"{% endif %}>
+            {% for error in form.salary.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+          </div>
+          <div class="field">
+            <label class="field__label" for="id_payday_day">{{ form.payday_day.label }}</label>
+            <div class="select">
+              <select name="payday_day" id="id_payday_day">
+                {% for value, label in form.fields.payday_day.choices %}
+                  <option value="{{ value }}" {% if form.payday_day.value|stringformat:'s' == value|stringformat:'s' %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              <span class="select__arrow">{% include "partials/icons/arrow-down.html" with size=24 %}</span>
+            </div>
+            <p class="field__hint">On a shorter month, the last day of the month.</p>
+          </div>
+        </div>
+
+      {% elif setup_step == "wallets" %}
+        <h3 class="setup__heading">Create First Wallet</h3>
+        <div class="sheet__body">
+          <div class="field">
+            <label class="field__label" for="id_name">{{ form.name.label }}</label>
+            <input type="text" name="name" id="id_name" value="{{ form.name.value|default:'' }}" maxlength="60" placeholder="e.g Children school fees" {% if form.name.errors %}aria-invalid="true"{% endif %} autofocus>
+            {% for error in form.name.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+          </div>
+          <div class="field">
+            <label class="field__label" for="id_category">{{ form.category.label }}</label>
+            <div class="select">
+              <select name="category" id="id_category">
+                {% for value, label in form.fields.category.choices %}<option value="{{ value }}" {% if form.category.value == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+              <span class="select__arrow">{% include "partials/icons/arrow-down.html" with size=24 %}</span>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field__label" for="id_target">{{ form.target.label }}</label>
+            <input type="text" name="target" id="id_target" value="{{ form.target.value|default:'' }}" inputmode="decimal" placeholder="e.g ₦1,500,000" {% if form.target.errors %}aria-invalid="true"{% endif %} data-target-input>
+            {% for error in form.target.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+            <label class="check"><input type="checkbox" name="no_target" {% if form.no_target.value %}checked{% endif %} data-no-target><span>{{ form.no_target.label }}</span></label>
+          </div>
+          <div class="field">
+            <label class="field__label" for="id_accent_color">{{ form.accent_color.label }}</label>
+            <div class="select select--color">
+              <span class="select__swatch" data-swatch></span>
+              <select name="accent_color" id="id_accent_color" data-color-select>
+                {% for value, label in form.fields.accent_color.choices %}<option value="{{ value }}" {% if form.accent_color.value == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+              <span class="select__arrow">{% include "partials/icons/arrow-down.html" with size=24 %}</span>
+            </div>
+          </div>
+          {% if request.user.wallets.exists %}<p class="field__hint sheet__wide">You already have {{ request.user.wallets.count }} wallet{{ request.user.wallets.count|pluralize }}. Leave the name empty and press Next to keep going.</p>{% endif %}
+        </div>
+
+      {% elif setup_step == "recipients" %}
+        <h3 class="setup__heading">Create First Recipient/Beneficiary</h3>
+        {% if not form.banks %}<p class="field__error sheet__error" role="alert">The bank list could not be loaded right now. Please try again in a moment.</p>{% endif %}
+        <div class="sheet__body setup__boxed">
+          <div class="field sheet__wide">
+            <label class="field__label" for="id_bank_code">Bank Name *</label>
+            <div class="select">
+              <select name="bank_code" id="id_bank_code" data-bank-select {% if form.bank_code.errors %}aria-invalid="true"{% endif %}>
+                {% for value, label in form.fields.bank_code.choices %}<option value="{{ value }}" {% if form.bank_code.value == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+              <span class="select__arrow">{% include "partials/icons/arrow-down.html" with size=24 %}</span>
+            </div>
+            {% for error in form.bank_code.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+          </div>
+          <div class="field">
+            <label class="field__label" for="id_account_number">Account Number (10 Digits)</label>
+            <input type="text" name="account_number" id="id_account_number" value="{{ form.account_number.value|default:'' }}" inputmode="numeric" maxlength="10" placeholder="e.g 1234567898" autocomplete="off" data-account-number {% if form.account_number.errors %}aria-invalid="true"{% endif %}>
+            {% for error in form.account_number.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+            <p class="lookup" data-lookup aria-live="polite" hidden></p>
+          </div>
+          <div class="field">
+            <label class="field__label" for="id_category">{{ form.category.label }}</label>
+            <div class="select">
+              <select name="category" id="id_category">
+                {% for value, label in form.fields.category.choices %}<option value="{{ value }}" {% if form.category.value == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+              <span class="select__arrow">{% include "partials/icons/arrow-down.html" with size=24 %}</span>
+            </div>
+          </div>
+          <input type="hidden" name="name" value="{{ form.name.value|default:'' }}" data-beneficiary-name>
+          <div class="field sheet__wide">
+            <label class="field__label" for="id_narration">Payment Narration / Reference Note (optional)</label>
+            <input type="text" name="narration" id="id_narration" value="{{ form.narration.value|default:'' }}" maxlength="100" placeholder="e.g., payment for rent">
+          </div>
+        </div>
+        <template data-tick>{% include "partials/icons/tick-circle.html" with size=20 %}</template>
+
+      {% else %}
+        <h3 class="setup__heading">Create First Split Rule</h3>
+        {% include "splits/rule_fields.html" %}
+      {% endif %}
+
+      <div class="sheet__actions">
+        {% if setup_previous %}
+          <a class="sheet__btn sheet__btn--secondary" href="{% url 'dashboard:setup' setup_previous %}">Go Back</a>
+        {% else %}
+          <button class="sheet__btn sheet__btn--secondary" type="submit" name="action" value="skip">Skip</button>
+        {% endif %}
+        <button class="sheet__btn sheet__btn--primary" type="submit" name="action" value="save">
+          {% if setup_step == "recipients" %}Create Split Rule{% elif setup_step == "rules" %}Complete Setup &amp; Launch Dashboard{% else %}Next{% endif %}
+        </button>
+      </div>
+      {% if setup_previous %}<button class="sheet__link setup__skip" type="submit" name="action" value="skip">{% if setup_step == "rules" %}Skip and finish{% else %}Skip this step{% endif %}</button>{% endif %}
+    </form>
+  </section>
+</div>

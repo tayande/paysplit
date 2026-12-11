@@ -48,6 +48,22 @@ def filter_entries(entries, user, status="all", direction="all", start=None, end
     return entries
 
 
+def filter_kind(entries, user, kind):
+    """Dashboard tabs: "vaults" (wallet splits and moves back) or "transfer" (payouts and returned payouts)."""
+    items = SplitItem.objects.filter(execution__user=user)
+    if kind == "vaults":
+        wallet_refs = items.filter(wallet__isnull=False).values("reference")
+        return entries.filter(Q(transaction__reference__in=wallet_refs) | Q(transaction__reference__startswith="MOV-"))
+    if kind == "transfer":
+        payout_refs = items.filter(beneficiary__isnull=False).values("reference")
+        return entries.filter(
+            Q(transaction__reference__in=payout_refs)
+            | Q(transaction__reference__endswith="-RETURNED")
+            | Q(transaction__reference__endswith="-REVERSED")
+        )
+    return entries
+
+
 def describe(entries, user):
     """Turn ledger entries into rows for people: type, status and the beneficiary or wallet involved."""
     entries = list(entries)

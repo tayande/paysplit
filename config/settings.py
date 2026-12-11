@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "splits",
     "notifications",
     "transactions",
+    "dashboard",
 ]
 
 MIDDLEWARE = [
@@ -118,7 +119,7 @@ AUTH_USER_MODEL = "accounts.User"
 
 # Authentication
 LOGIN_URL = "accounts:login"
-LOGIN_REDIRECT_URL = "accounts:welcome"
+LOGIN_REDIRECT_URL = "dashboard:home"
 LOGOUT_REDIRECT_URL = "landing"
 PASSWORD_RESET_TIMEOUT = 60 * 60  # reset links expire after 1 hour
 

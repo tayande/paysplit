@@ -30,7 +30,7 @@ def _wait_text(seconds):
 
 def signup_view(request):
     if request.user.is_authenticated:
-        return redirect("accounts:welcome")
+        return redirect("dashboard:home")
     form = SignUpForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.save()
@@ -42,7 +42,7 @@ def signup_view(request):
 
 def verify_email_view(request):
     if request.user.is_authenticated:
-        return redirect("accounts:welcome")
+        return redirect("dashboard:home")
     user = _pending_user(request)
     if user is None:
         messages.info(request, "Sign in to verify your email.")
@@ -78,7 +78,7 @@ def resend_code_view(request):
 
 def login_view(request):
     if request.user.is_authenticated:
-        return redirect("accounts:welcome")
+        return redirect("dashboard:home")
     form = LoginForm(request.POST or None)
     error = ""
     if request.method == "POST" and form.is_valid():
@@ -102,7 +102,7 @@ def login_view(request):
                 login(request, user)
                 # Ticked: 30-day session. Unticked: session ends when the browser closes.
                 request.session.set_expiry(REMEMBER_ME_SECONDS if form.cleaned_data["remember"] else 0)
-                return redirect("accounts:welcome")
+                return redirect("dashboard:home")
     return render(request, "accounts/login.html", {"form": form, "error": error})
 
 

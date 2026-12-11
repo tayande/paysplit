@@ -11,7 +11,7 @@
   {% include "partials/logo.html" %}
 
   <nav class="app-nav" aria-label="Main">
-    <a class="app-nav__link {% block nav_dashboard %}{% endblock %}" href="{% url 'accounts:welcome' %}">Dashboard</a>
+    <a class="app-nav__link {% block nav_dashboard %}{% endblock %}" href="{% url 'dashboard:home' %}">Dashboard</a>
     <a class="app-nav__link {% block nav_transactions %}{% endblock %}" href="{% url 'transactions:list' %}">Transactions</a>
     <a class="app-nav__link {% block nav_destinations %}{% endblock %}" href="{% url 'destinations:list' %}">Destination</a>
     <a class="app-nav__link {% block nav_splits %}{% endblock %}" href="{% url 'splits:rules' %}">Split Rules</a>
