@@ -63,9 +63,10 @@ def open_salary_account(user, provider, id_type, id_number):
     return account
 
 
-def record_credit(salary_account, credit, simulated=False):
+def record_credit(salary_account, credit, simulated=False, provider=None):
     """
-    Record one confirmed salary payment in the ledger, once. Returns True if it was new.
+    Record one confirmed salary payment in the ledger, once, then split it by the user's rules.
+    Returns True if it was new.
 
     Ledger: External -amount, Salary +amount; and if the user bears a fee, Salary -fee, Provider fees +fee.
     The entries add up to zero, so no money is created or lost.
@@ -98,6 +99,11 @@ def record_credit(salary_account, credit, simulated=False):
     except IntegrityError:
         # Another request recorded this same payment a moment earlier; nothing more to do
         return False
+
+    # A confirmed salary is split straight away (imported here because splits depends on payments)
+    from splits.services import split_salary
+
+    split_salary(SalaryCredit.objects.get(provider_credit_id=credit.credit_id), provider=provider)
     return True
 
 
@@ -108,7 +114,9 @@ def sync_salary_credits(salary_account, provider):
     """
     if salary_account.status != SalaryAccount.ACTIVE:
         return 0
-    new = sum(record_credit(salary_account, credit) for credit in provider.list_credits(salary_account.reference))
+    new = sum(
+        record_credit(salary_account, credit, provider=provider) for credit in provider.list_credits(salary_account.reference)
+    )
     salary_account.last_synced_at = timezone.now()
     salary_account.save(update_fields=["last_synced_at", "updated_at"])
     return new

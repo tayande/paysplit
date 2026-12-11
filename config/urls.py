@@ -17,5 +17,6 @@ urlpatterns = [
     path("destinations/", include("destinations.urls")),
     path("kyc/", include("kyc.urls")),
     path("payments/", include("payments.urls")),
+    path("split-rules/", include("splits.urls")),
     path("admin/", admin.site.urls),
 ]

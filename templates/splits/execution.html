@@ -1,0 +1,82 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% comment %}One split run: each rule in the order it was paid, its amount and what happened.{% endcomment %}
+
+{% block title %}Split Details{% endblock %}
+{% block nav_splits %}is-active{% endblock %}
+{% block messages %}{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page__head">
+    <h1 class="page__title">Split Details</h1>
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="{% url 'splits:rules' %}">Split Rules</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+      <a href="{% url 'splits:history' %}">History</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+      <span aria-current="page">{{ execution.created_at|date:"M j, Y" }}</span>
+    </nav>
+  </div>
+
+  {% include "partials/messages.html" %}
+
+  <section class="panel">
+    <article class="alloc-card">
+      <div class="alloc-card__top">
+        <div>
+          <p class="alloc-card__label">Salary split</p>
+          <p class="alloc-card__baseline">{{ execution.salary_kobo|naira }}</p>
+          <p class="alloc-card__hint">{{ execution.get_trigger_display }} on {{ execution.created_at|date:"M j, Y" }} at {{ execution.created_at|date:"g:iA" }}</p>
+        </div>
+        <dl class="alloc-card__figures">
+          <div><dt>Status</dt><dd>{% include "splits/status_badge.html" with status=execution.status label=execution.get_status_display %}</dd></div>
+          <div><dt>Sent to rules</dt><dd>{{ paid|naira }}</dd></div>
+        </dl>
+      </div>
+    </article>
+
+    <section class="table-card" aria-labelledby="items-title">
+      <div class="table-card__tools">
+        <h2 class="table-card__title" id="items-title">Rules in this split</h2>
+        {% if execution.status == "pending" %}
+          <form method="post" action="{% url 'splits:execution_check' execution.pk %}">
+            {% csrf_token %}
+            <button class="btn-outline" type="submit">Check payouts</button>
+          </form>
+        {% endif %}
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Priority</th>
+              <th scope="col">Destination</th>
+              <th scope="col">Reference</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="data-table__right">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in items %}
+              <tr>
+                <td>{{ item.priority }}</td>
+                <td>
+                  {{ item.destination_name }} {% if item.wallet_id %}(wallet){% else %}(beneficiary){% endif %}
+                  {% if item.reason %}<span class="data-table__muted item-reason">{{ item.reason }}</span>{% endif %}
+                </td>
+                <td>{{ item.reference }}</td>
+                <td>{% include "splits/status_badge.html" with status=item.status label=item.get_status_display %}</td>
+                <td class="data-table__right amount">{{ item.amount_kobo|naira }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-card__foot">
+        <p class="table-card__count">A payout shows Pending until the bank confirms it. If it fails, the money goes back to your salary account.</p>
+      </div>
+    </section>
+  </section>
+</div>
+{% endblock %}

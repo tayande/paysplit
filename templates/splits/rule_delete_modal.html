@@ -1,0 +1,19 @@
+{% comment %}Delete rule: asks first. Splits it already made stay in the history.{% endcomment %}
+<div class="overlay overlay--app">
+  <section class="sheet sheet--narrow" role="alertdialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-text">
+    <header class="sheet__header">
+      <h2 class="sheet__title" id="delete-title">Delete Split Rule</h2>
+      <a class="sheet__close" href="{% url 'splits:rules' %}" aria-label="Close">{% include "partials/icon_close.html" %}</a>
+    </header>
+    <form method="post" action="{% url 'splits:rule_delete' delete_rule.pk %}">
+      {% csrf_token %}
+      <div class="sheet__body sheet__body--single">
+        <p class="sheet__note" id="delete-text">Delete <strong>{{ delete_rule.name }}</strong>? Future salaries will no longer be split to {{ delete_rule.destination.name }}. Splits it already made stay in your history. To stop it for a while instead, pause it.</p>
+      </div>
+      <div class="sheet__actions">
+        <a class="sheet__btn sheet__btn--secondary" href="{% url 'splits:rules' %}">Cancel</a>
+        <button class="sheet__btn sheet__btn--danger" type="submit">Delete</button>
+      </div>
+    </form>
+  </section>
+</div>

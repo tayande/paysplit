@@ -23,6 +23,7 @@ from .provider import (
     InvalidWebhook,
     PaymentProvider,
     ProviderError,
+    TransferResult,
     WebhookEvent,
 )
 
@@ -153,6 +154,46 @@ class HePaidProvider(PaymentProvider):
                 return credits
             page += 1
 
+    # ---------- Transfers (payouts to beneficiaries) ----------
+
+    def send_transfer(self, reference, amount_kobo, bank_code, account_number, account_name, narration):
+        body = {
+            "reference": reference,
+            "amount": amount_kobo,
+            "currency": "NGN",
+            "narration": narration[:100],
+            # The name must be exactly what the bank's name enquiry returned, or the bank may refuse it
+            "recipient": {"bankCode": bank_code, "accountNumber": account_number, "accountName": account_name},
+        }
+        # The reference doubles as the idempotency key: sending it again returns the first transfer
+        status, payload = self._request("POST", "/transfers", body=body, idempotency_key=reference)
+        if status in (200, 201) and payload.get("success"):
+            return self._transfer_result(payload["data"])
+        if status in (400, 422):
+            # HePaid refused the request itself (e.g. invalid recipient), so no transfer exists and no money left.
+            # Anything else (timeouts, 5xx, rate limits, our own key problems) is "not sure yet": ProviderError.
+            message = (payload.get("error") or {}).get("message") or "refused by the payment provider"
+            return TransferResult(TransferResult.FAILED, message[:200])
+        raise ProviderError("The transfer could not be sent right now.")
+
+    def get_transfer(self, reference):
+        status, payload = self._request("GET", f"/transfers/{reference}")
+        if status == 404:
+            return None
+        if status != 200 or not payload.get("success"):
+            raise ProviderError("The transfer could not be checked right now.")
+        return self._transfer_result(payload["data"])
+
+    @staticmethod
+    def _transfer_result(data):
+        """HePaid's statuses: Pending and Processing (still going), Succeeded, Failed, Reversed."""
+        statuses = {
+            "Succeeded": TransferResult.SUCCEEDED,
+            "Failed": TransferResult.FAILED,
+            "Reversed": TransferResult.REVERSED,
+        }
+        return TransferResult(statuses.get(data.get("status"), TransferResult.PENDING), data.get("failureReason") or "")
+
     # ---------- Webhooks ----------
 
     def parse_webhook(self, headers, raw_body):
@@ -177,11 +218,14 @@ class HePaidProvider(PaymentProvider):
             event = json.loads(raw_body)
         except ValueError as error:
             raise InvalidWebhook("Body is not JSON.") from error
-        account = (event.get("data") or {}).get("virtualAccount") or {}
+        data = event.get("data") or {}
+        account = data.get("virtualAccount") or {}
+        transfer = data.get("transfer") or {}
         return WebhookEvent(
             event_id=str(event.get("id", "")),
             event_type=str(event.get("type", "")),
             account_reference=str(account.get("reference", "")),
+            transfer_reference=str(transfer.get("reference", "")),
         )
 
 

@@ -80,12 +80,14 @@
 
     <h3 class="section-title">Linked Rule</h3>
     <div class="rule-card">
-      {# Split rules come with the split-rules feature; until then the wallet has no rule to show #}
       <div>
         <p class="rule-card__label">Allocation Method/Value</p>
-        <p class="rule-card__value">No rule yet</p>
+        <p class="rule-card__value">{% if rule %}{{ rule.method_display }}{% if rule.status != "active" %} <span class="chip chip--{{ rule.status }}">{{ rule.get_status_display }}</span>{% endif %}{% else %}No rule yet{% endif %}</p>
       </div>
-      <p class="rule-card__meta">Split rules are not available yet. Once they are, you can create this wallet's rule here.</p>
+      <p class="rule-card__meta">
+        {% if rule %}{{ rule.name }}, priority {{ rule.priority }}. <a href="{% url 'splits:rule_edit' rule.pk %}">Edit rule</a>
+        {% else %}No part of your salary comes here yet. <a href="{% url 'splits:rule_create' %}?wallet={{ wallet.pk }}">Create a rule</a>{% endif %}
+      </p>
     </div>
 
     {% include "destinations/activity_table.html" with title="Wallet Transaction History" view="wallet" %}

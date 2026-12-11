@@ -1,0 +1,42 @@
+{% load money %}
+{% comment %}
+  Run Now preview: what each active rule would get from a salary that has not been split yet.
+  Nothing moves until "Split Now" is pressed. Not in Figma; it uses the same modal style.
+{% endcomment %}
+<div class="overlay overlay--app">
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="run-title">
+    <header class="sheet__header sheet__header--subtitle">
+      <h2 class="sheet__title" id="run-title">Run Now</h2>
+      <p class="sheet__subtitle">Salary of {{ run_now.credit.amount_kobo|naira }} received {{ run_now.credit.paid_at|default:run_now.credit.recorded_at|date:"M j, Y" }}</p>
+      <a class="sheet__close" href="{% url 'splits:rules' %}" aria-label="Close">{% include "partials/icon_close.html" %}</a>
+    </header>
+    <form method="post" action="{% url 'splits:run_now' %}">
+      {% csrf_token %}
+      <div class="sheet__body sheet__body--single">
+        {% if run_now.plan %}
+          <ul class="preview-list">
+            {% for planned in run_now.plan %}
+              <li class="preview-list__row {% if not planned.will_pay %}is-skipped{% endif %}">
+                <span>
+                  <strong>{{ planned.rule.priority }}. {{ planned.rule.name }}</strong>
+                  <small>{{ planned.rule.destination.name }}{% if not planned.will_pay %}: skipped. {{ planned.reason }}{% endif %}</small>
+                </span>
+                <span class="preview-list__amount">{{ planned.amount_kobo|naira }}</span>
+              </li>
+            {% endfor %}
+            <li class="preview-list__row preview-list__row--total">
+              <span><strong>Stays in your salary account</strong></span>
+              <span class="preview-list__amount">{{ run_now.left|naira }}</span>
+            </li>
+          </ul>
+        {% else %}
+          <p class="sheet__note">You have no active rules, so there is nothing to split. Activate a rule first.</p>
+        {% endif %}
+      </div>
+      <div class="sheet__actions">
+        <a class="sheet__btn sheet__btn--secondary" href="{% url 'splits:rules' %}">Cancel</a>
+        <button class="sheet__btn sheet__btn--primary" type="submit" {% if not run_now.plan %}disabled{% endif %}>Split Now</button>
+      </div>
+    </form>
+  </section>
+</div>

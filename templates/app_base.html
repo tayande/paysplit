@@ -12,10 +12,10 @@
 
   <nav class="app-nav" aria-label="Main">
     <a class="app-nav__link {% block nav_dashboard %}{% endblock %}" href="{% url 'accounts:welcome' %}">Dashboard</a>
-    {# Transactions and Split Rules pages are not built yet, so they are shown but not clickable #}
+    {# The Transactions page is not built yet, so it is shown but not clickable #}
     <span class="app-nav__link app-nav__link--soon" aria-disabled="true" title="Coming soon">Transactions</span>
     <a class="app-nav__link {% block nav_destinations %}{% endblock %}" href="{% url 'destinations:list' %}">Destination</a>
-    <span class="app-nav__link app-nav__link--soon" aria-disabled="true" title="Coming soon">Split Rules</span>
+    <a class="app-nav__link {% block nav_splits %}{% endblock %}" href="{% url 'splits:rules' %}">Split Rules</a>
   </nav>
 
   <div class="app-bar__tools">

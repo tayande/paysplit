@@ -13,6 +13,7 @@ from django.views.decorators.http import require_GET
 from ledger.models import LedgerEntry, LedgerTransaction
 from payments import get_provider
 from payments.provider import AccountNotFound, ProviderError
+from splits.models import SplitItem
 
 from . import services
 from .forms import BeneficiaryEditForm, BeneficiaryForm, MoveForm, WalletForm
@@ -62,7 +63,9 @@ def _activity(request, entries, filters):
 
 def _beneficiary_list(request):
     """Saved (not removed) beneficiaries, with search and the All / Active / Paused filter."""
-    beneficiaries = Beneficiary.objects.filter(user=request.user, archived_at__isnull=True).order_by("name")
+    beneficiaries = (
+        Beneficiary.objects.filter(user=request.user, archived_at__isnull=True).prefetch_related("split_rules").order_by("name")
+    )
     search = request.GET.get("q", "").strip()
     if search:
         beneficiaries = beneficiaries.filter(
@@ -70,8 +73,8 @@ def _beneficiary_list(request):
         )
     rule_filter = request.GET.get("rule", "all")
     if rule_filter in ("active", "paused"):
-        # Active and Paused describe a beneficiary's split rule. Rules do not exist yet, so nothing matches.
-        beneficiaries = beneficiaries.none()
+        # Active and Paused describe the beneficiary's split rule
+        beneficiaries = beneficiaries.filter(split_rules__status=rule_filter)
     else:
         rule_filter = "all"
     page = Paginator(beneficiaries, ACTIVITY_PER_PAGE).get_page(request.GET.get("page"))
@@ -108,6 +111,7 @@ def _wallet_detail_context(request, wallet):
         "totals": totals,
         "percent": services.target_percent(wallet, totals["balance"]),
         "can_move": request.user.is_kyc_approved,
+        "rule": wallet.split_rules.first(),
     }
     context.update(_activity(request, entries, [("all", "All"), ("in", "Allocated"), ("out", "Moved")]))
     return context
@@ -127,11 +131,10 @@ def wallet_create_view(request):
         wallet = services.create_wallet(
             request.user, data["name"], data["category"], data["accent_color"], data["target_kobo"], data["description"]
         )
+        messages.success(request, f"{wallet.name} created.")
         if request.POST.get("action") == "create_rule":
-            # Split rules are not built yet, so Create Rule saves the wallet and returns here for now
-            messages.success(request, f"{wallet.name} created. You can link it to a split rule once rules are available.")
-        else:
-            messages.success(request, f"{wallet.name} created.")
+            # Create Rule: go straight to a new split rule with this wallet already chosen
+            return redirect(f"{reverse('splits:rule_create')}?wallet={wallet.pk}")
         return redirect("destinations:list")
 
     context = _destinations_context(request, "wallets")
@@ -230,12 +233,9 @@ def beneficiary_create_view(request):
     form = BeneficiaryForm(request.POST or None, user=request.user, provider=get_provider())
     if request.method == "POST" and form.is_valid():
         beneficiary = services.create_beneficiary(request.user, form.cleaned_data)
+        messages.success(request, f"{beneficiary.name} saved.")
         if request.POST.get("action") == "create_rule":
-            messages.success(
-                request, f"{beneficiary.name} saved. You can link them to a split rule once rules are available."
-            )
-        else:
-            messages.success(request, f"{beneficiary.name} saved.")
+            return redirect(f"{reverse('splits:rule_create')}?beneficiary={beneficiary.pk}")
         return redirect(_beneficiary_tab_url())
 
     context = _destinations_context(request, "beneficiary")
@@ -270,7 +270,15 @@ def account_lookup_view(request):
 
 
 def _beneficiary_detail_context(beneficiary):
-    return {"beneficiary": beneficiary}
+    """The beneficiary, their split rule, and every payout a split has sent them (newest first)."""
+    transfers = SplitItem.objects.filter(beneficiary=beneficiary).exclude(status=SplitItem.SKIPPED).order_by("-created_at")
+    return {
+        "beneficiary": beneficiary,
+        "rule": beneficiary.split_rules.first(),
+        "transfers": transfers[:20],
+        "transfer_count": transfers.count(),
+        "total_sent": sum(t.amount_kobo for t in transfers if t.status == SplitItem.SUCCESSFUL),
+    }
 
 
 @login_required

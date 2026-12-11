@@ -30,7 +30,7 @@
           <th scope="col">Bank Name</th>
           <th scope="col">Account Number</th>
           <th scope="col">Category</th>
-          <th scope="col">Next split</th>
+          <th scope="col">Split rule</th>
           <th scope="col" class="data-table__right">Action</th>
         </tr>
       </thead>
@@ -41,8 +41,10 @@
             <td>{{ beneficiary.bank_name }}</td>
             <td>{{ beneficiary.masked_account_number }}</td>
             <td><span class="chip">{{ beneficiary.get_category_display }}</span></td>
-            {# The next split date comes from the beneficiary's split rule, which does not exist yet #}
-            <td class="data-table__muted">No rule yet</td>
+            {# The beneficiary's split rule: what each salary sends them #}
+            {% with rule=beneficiary.split_rules.all|first %}
+              <td>{% if rule %}{{ rule.method_display }} <span class="data-table__muted">({{ rule.get_status_display }})</span>{% else %}<span class="data-table__muted">No rule yet</span>{% endif %}</td>
+            {% endwith %}
             <td class="data-table__right">
               <span class="row-actions">
                 <a href="{% url 'destinations:beneficiary_detail' beneficiary.pk %}" aria-label="View {{ beneficiary.name }}">{% include "partials/icons/eye-open.html" with size=20 %}</a>

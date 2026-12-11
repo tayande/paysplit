@@ -1,0 +1,118 @@
+{% comment %}
+  Create Split Rule (Figma "Modal"), also Edit Split Rule when `edit_rule` is set.
+  The wallet or beneficiary dropdown follows the Destination Type cards; the value box follows
+  Fix Amount / Percentage. Without JavaScript both dropdowns show and the server picks the right one.
+{% endcomment %}
+<div class="overlay overlay--app">
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="rule-modal-title">
+    <header class="sheet__header sheet__header--subtitle">
+      <h2 class="sheet__title" id="rule-modal-title">{% if edit_rule %}Edit Split Rule{% else %}Create Split Rule{% endif %}</h2>
+      <p class="sheet__subtitle">Configure automatic distribution of incoming funds according to your rules</p>
+      <a class="sheet__close" href="{% url 'splits:rules' %}" aria-label="Close">{% include "partials/icon_close.html" %}</a>
+    </header>
+
+    <form method="post" action="{% if edit_rule %}{% url 'splits:rule_edit' edit_rule.pk %}{% else %}{% url 'splits:rule_create' %}{% endif %}" novalidate data-rule-form>
+      {% csrf_token %}
+      {% for error in form.non_field_errors %}<p class="field__error sheet__error" role="alert">{{ error }}</p>{% endfor %}
+
+      <div class="sheet__body">
+        <div class="field">
+          <label class="field__label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+          <input type="text" name="name" id="{{ form.name.id_for_label }}" value="{{ form.name.value|default:'' }}" maxlength="60" placeholder="e.g Payment for gbese" required {% if form.name.errors %}aria-invalid="true"{% endif %} autofocus>
+          {% for error in form.name.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="{{ form.priority.id_for_label }}">{{ form.priority.label }}</label>
+          <div class="select">
+            <select name="priority" id="{{ form.priority.id_for_label }}">
+              {% for value, label in form.fields.priority.choices %}
+                <option value="{{ value }}" {% if form.priority.value|stringformat:'s' == value|stringformat:'s' %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <span class="select__arrow">{% include "partials/icons/arrow-down.html" with size=24 %}</span>
+          </div>
+          <p class="field__hint">1 is paid first, 10 last.</p>
+        </div>
+
+        <fieldset class="field sheet__wide destination-type">
+          <legend class="field__label">{{ form.destination_type.label }}</legend>
+          <div class="region-cards region-cards--tight">
+            <label class="region-card">
+              <input type="radio" name="destination_type" value="wallet" {% if form.destination_type.value != "beneficiary" %}checked{% endif %} data-destination-type>
+              <span class="region-card__main">
+                <span class="region-card__tile">{% include "partials/icons/wallet-bold.html" with size=24 %}</span>
+                <span class="region-card__text"><strong>Move to Wallet</strong><span>Internal budget or savings</span></span>
+              </span>
+              <span class="region-card__radio" aria-hidden="true"></span>
+            </label>
+            <label class="region-card">
+              <input type="radio" name="destination_type" value="beneficiary" {% if form.destination_type.value == "beneficiary" %}checked{% endif %} data-destination-type>
+              <span class="region-card__main">
+                <span class="region-card__tile">{% include "partials/icons/people-bold.html" with size=24 %}</span>
+                <span class="region-card__text"><strong>Send to Beneficiary</strong><span>External bank payout</span></span>
+              </span>
+              <span class="region-card__radio" aria-hidden="true"></span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="field sheet__wide" data-destination="wallet">
+          <label class="field__label" for="{{ form.wallet.id_for_label }}">{{ form.wallet.label }}</label>
+          <div class="select">
+            <select name="wallet" id="{{ form.wallet.id_for_label }}" {% if form.wallet.errors %}aria-invalid="true"{% endif %}>
+              <option value="">{% if form.wallet_options %}Choose a wallet{% else %}You have no wallets yet{% endif %}</option>
+              {% for value, label in form.wallet_options %}
+                <option value="{{ value }}" {% if form.wallet.value|stringformat:'s' == value|stringformat:'s' %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <span class="select__arrow">{% include "partials/icons/arrow-down.html" with size=24 %}</span>
+          </div>
+          {% for error in form.wallet.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+          {% if not form.wallet_options %}<p class="field__hint"><a href="{% url 'destinations:wallet_create' %}">Create a wallet</a> first.</p>{% endif %}
+        </div>
+
+        <div class="field sheet__wide" data-destination="beneficiary">
+          <label class="field__label" for="{{ form.beneficiary.id_for_label }}">{{ form.beneficiary.label }}</label>
+          <div class="select">
+            <select name="beneficiary" id="{{ form.beneficiary.id_for_label }}" {% if form.beneficiary.errors %}aria-invalid="true"{% endif %}>
+              <option value="">{% if form.beneficiary_options %}Choose a beneficiary{% else %}You have no beneficiaries yet{% endif %}</option>
+              {% for value, label in form.beneficiary_options %}
+                <option value="{{ value }}" {% if form.beneficiary.value|stringformat:'s' == value|stringformat:'s' %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <span class="select__arrow">{% include "partials/icons/arrow-down.html" with size=24 %}</span>
+          </div>
+          {% for error in form.beneficiary.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+          {% if not form.beneficiary_options %}<p class="field__hint"><a href="{% url 'destinations:beneficiary_create' %}">Add a beneficiary</a> first.</p>{% endif %}
+        </div>
+
+        <fieldset class="field sheet__wide">
+          <legend class="field__label">{{ form.amount_type.label }}</legend>
+          <div class="method-toggle" role="radiogroup">
+            <label class="method-toggle__item">
+              <input type="radio" name="amount_type" value="fixed" {% if form.amount_type.value != "percentage" %}checked{% endif %} data-amount-type>
+              <span>Fix Amount (₦)</span>
+            </label>
+            <label class="method-toggle__item">
+              <input type="radio" name="amount_type" value="percentage" {% if form.amount_type.value == "percentage" %}checked{% endif %} data-amount-type>
+              <span>Percentage (%)</span>
+            </label>
+          </div>
+          <label class="visually-hidden" for="{{ form.value.id_for_label }}">Amount or percentage</label>
+          <input type="text" name="value" id="{{ form.value.id_for_label }}" value="{{ form.value.value|default:'' }}" inputmode="decimal" placeholder="e.g ₦30,000" required {% if form.value.errors %}aria-invalid="true"{% endif %} data-value-input>
+          {% for error in form.value.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+        </fieldset>
+      </div>
+
+      <div class="sheet__actions sheet__actions--single">
+        {% if edit_rule %}
+          <button class="sheet__btn sheet__btn--primary sheet__btn--tall" type="submit">Save Changes</button>
+        {% else %}
+          <button class="sheet__btn sheet__btn--primary sheet__btn--tall" type="submit" name="action" value="activate">Activate Split Rule</button>
+          <button class="sheet__link" type="submit" name="action" value="draft">Save as Draft</button>
+        {% endif %}
+      </div>
+    </form>
+  </section>
+</div>
