@@ -4,6 +4,7 @@ Secrets and environment-specific values come from environment variables:
 the .env file locally, Render's environment settings in production.
 """
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
@@ -48,6 +49,8 @@ INSTALLED_APPS = [
     "dashboard",
     "audit",
     "profiles",
+    "health",
+    "reconciliation",
     "staff",
 ]
 
@@ -59,6 +62,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "config.logging.RequestContextMiddleware",  # request id and user id on every log line
     "staff.access.KeepStaffOnStaffPages",  # staff accounts stay on the staff pages
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -76,6 +80,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "notifications.context_processors.unread_notifications",
+                "staff.context_processors.open_alert_count",
             ],
         },
     },
@@ -167,3 +172,35 @@ HEPAID_WEBHOOK_SECRET = os.environ.get("HEPAID_WEBHOOK_SECRET", "")
 # Test keys mean sandbox mode, where staff may simulate a salary payment (no real money exists to pay in)
 PAYMENTS_SANDBOX = HEPAID_SECRET_KEY.startswith("hp_test_")
 
+
+# Structured logging (scope §6): one JSON line per event, with secrets and personal data masked
+# (config/logging.py). LOG_LEVEL can be raised to WARNING to make the logs quieter.
+LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
+if "test" in sys.argv:
+    LOG_LEVEL = "CRITICAL"  # keep test output readable; the logging tests attach their own handler
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {"request_context": {"()": "config.logging.RequestContextFilter"}},
+    "formatters": {"json": {"()": "config.logging.JsonFormatter"}},
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "json", "filters": ["request_context"]},
+    },
+    "root": {"handlers": ["console"], "level": LOG_LEVEL},
+    "loggers": {
+        # Django's own messages: errors and slow-request warnings only
+        "django": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+    },
+}
+
+# Error tracking (scope §6): on only when SENTRY_DSN is set (in .env and Render; never in code).
+# SENTRY_ENVIRONMENT tells errors from the laptop and from the live site apart.
+SENTRY_DSN = os.environ.get("SENTRY_DSN", "")
+if SENTRY_DSN and "test" not in sys.argv:
+    from config.sentry import init_sentry
+
+    init_sentry(
+        SENTRY_DSN,
+        environment=os.environ.get("SENTRY_ENVIRONMENT", "development" if DEBUG else "production"),
+        traces_sample_rate=float(os.environ.get("SENTRY_TRACES_SAMPLE_RATE", "0")),
+    )

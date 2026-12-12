@@ -1,0 +1,87 @@
+{% extends "staff/staff_base.html" %}
+{% load money %}
+{% comment %}
+  Needs attention (scope §5 "Reconciliation": mismatches are detected and surfaced). Raised by the hourly
+  reconciliation check; closed automatically when the problem clears, or here by staff with a note.
+  Not in the Figma designs; it uses the same table style as the other staff pages.
+{% endcomment %}
+
+{% block title %}Needs attention{% endblock %}
+{% block nav_overview %}is-active{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page__head">
+    <h1 class="page__title">Needs Attention</h1>
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="{% url 'staff:overview' %}">Dashboard</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+      <span aria-current="page">Needs Attention</span>
+    </nav>
+  </div>
+
+  {% include "partials/messages.html" %}
+
+  <section class="panel">
+    <section class="table-card table-card--first" aria-labelledby="open-title">
+      <div class="table-card__tools">
+        <h2 class="table-card__title" id="open-title">Open reconciliation alerts</h2>
+      </div>
+      <p class="table-card__count alerts-intro">The hourly check compares our records with HePaid and the ledger. Each alert stays open until the problem clears or someone closes it with a note.</p>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th scope="col">Problem</th><th scope="col">User</th><th scope="col">Reference</th><th scope="col">Amount</th><th scope="col">Open for</th><th scope="col">Close with a note</th></tr>
+          </thead>
+          <tbody>
+            {% for alert in alerts %}
+              <tr>
+                <td><span class="person"><strong>{{ alert.get_kind_display }}</strong><small>{{ alert.details }}</small></span></td>
+                <td>{% if alert.user %}<a class="table-link" href="{% url 'staff:user_detail' alert.user.pk %}">{{ alert.user.email }}</a>{% else %}-{% endif %}</td>
+                <td>{{ alert.reference }}</td>
+                <td class="amount">{% if alert.amount_kobo is not None %}{{ alert.amount_kobo|naira }}{% else %}-{% endif %}</td>
+                <td>{{ alert.created_at|timesince }}</td>
+                <td>
+                  <form class="alert-close" method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="alert" value="{{ alert.pk }}">
+                    <label class="visually-hidden" for="note-{{ alert.pk }}">Note</label>
+                    <input type="text" id="note-{{ alert.pk }}" name="note" maxlength="300" placeholder="What was checked or done">
+                    <button class="btn-action" type="submit">Close</button>
+                  </form>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td class="data-table__empty" colspan="6">Nothing needs attention. Our records match HePaid and the ledger balances.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="table-card" aria-labelledby="closed-title">
+      <div class="table-card__tools"><h2 class="table-card__title" id="closed-title">Recently closed</h2></div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th scope="col">Problem</th><th scope="col">Reference</th><th scope="col">Closed</th><th scope="col">By</th><th scope="col">Note</th></tr>
+          </thead>
+          <tbody>
+            {% for alert in closed %}
+              <tr>
+                <td>{{ alert.get_kind_display }}</td>
+                <td>{{ alert.reference }}</td>
+                <td>{{ alert.resolved_at|date:"M j, Y" }} | {{ alert.resolved_at|date:"g:iA" }}</td>
+                <td>{% if alert.resolved_by %}{{ alert.resolved_by.get_full_name }}{% else %}System{% endif %}</td>
+                <td class="audit-details">{{ alert.resolution_note }}</td>
+              </tr>
+            {% empty %}
+              <tr><td class="data-table__empty" colspan="5">No closed alerts yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </section>
+</div>
+{% endblock %}

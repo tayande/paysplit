@@ -14,6 +14,13 @@
 
   {% include "partials/messages.html" %}
 
+  {% if open_alerts %}
+    <a class="attention-banner" href="{% url 'staff:alerts' %}">
+      <strong>{{ open_alerts }} reconciliation alert{{ open_alerts|pluralize }} need{{ open_alerts|pluralize:"s," }} attention</strong>
+      <span>Payouts waiting too long or records that differ from HePaid. View {% include "partials/icons/chevron-right.html" with size=16 %}</span>
+    </a>
+  {% endif %}
+
   <section class="staff-cards staff-cards--four" aria-label="Totals">
     <a class="metric-card" href="{% url 'staff:users' %}">
       <span class="metric-card__head">Total Users {% include "partials/icons/chevron-right.html" with size=20 %}</span>
