@@ -67,3 +67,33 @@ class RequestIdTests(TestCase):
         self.assertEqual(len(failed[0].request_id), 16)
         self.assertNotIn("ada@example.com", JsonFormatter().format(failed[0]))  # email masked in the log line
         self.assertTrue(response["X-Request-ID"])
+
+
+class SentryPrivacyTests(SimpleTestCase):
+    def test_error_text_is_masked_before_sending(self):
+        from config.sentry import scrub
+
+        event = {
+            "exception": {"values": [{"type": "ValueError", "value": "Bad BVN 22222222222 for ada@example.com"}]},
+            "logentry": {"message": "Payout to 4007609167 failed", "params": ["4007609167"]},
+        }
+        cleaned = scrub(event, {})
+        self.assertNotIn("22222222222", cleaned["exception"]["values"][0]["value"])
+        self.assertNotIn("ada@example.com", cleaned["exception"]["values"][0]["value"])
+        self.assertEqual(cleaned["logentry"]["message"], "Payout to ******9167 failed")
+        self.assertNotIn("params", cleaned["logentry"])
+
+    def test_nothing_personal_is_collected_automatically(self):
+        from config.sentry import PRIVATE_DATA_COLLECTION
+
+        self.assertFalse(PRIVATE_DATA_COLLECTION["user_info"])
+        self.assertEqual(PRIVATE_DATA_COLLECTION["http_bodies"], [])
+        self.assertFalse(PRIVATE_DATA_COLLECTION["stack_frame_variables"])
+
+    def test_test_command_explains_when_sentry_is_off(self):
+        from django.core.management import CommandError, call_command
+        from django.test import override_settings
+
+        with override_settings(SENTRY_DSN=""):
+            with self.assertRaisesMessage(CommandError, "SENTRY_DSN is not set"):
+                call_command("sentry_test")

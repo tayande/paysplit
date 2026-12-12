@@ -20,6 +20,8 @@ import re
 import uuid
 from datetime import datetime, timezone
 
+from django.conf import settings
+
 # The current request's id and user id. Context variables keep each request's values separate.
 _request_id = contextvars.ContextVar("request_id", default="")
 _user_id = contextvars.ContextVar("user_id", default=None)
@@ -95,6 +97,10 @@ class RequestContextMiddleware:
             _user_id.set(user.pk if user is not None and user.is_authenticated else None),
             _path.set(request.path),
         )
+        if settings.SENTRY_DSN:
+            from config.sentry import tag_request
+
+            tag_request(request_id, _user_id.get())
         try:
             response = self.get_response(request)
         finally:
