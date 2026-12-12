@@ -1,0 +1,239 @@
+{% extends "app_base.html" %}
+{% load money %}
+{% comment %}
+  Profile & Settings (Figma "Profile & Setting"; PRD FR-24 and FR-25). Left: who you are, verification
+  status, salary account, wallets and support. Right: one form per section (personal details, salary
+  income source, notification preferences, security). Initials stand in for the photo: the PRD does not
+  ask for profile photo uploads.
+{% endcomment %}
+
+{% block title %}Profile & Setting{% endblock %}
+{% block messages %}{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page__head">
+    <h1 class="page__title">Profile &amp; Setting</h1>
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="{% url 'dashboard:home' %}">Dashboard</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+      <span aria-current="page">Profile &amp; Setting</span>
+    </nav>
+  </div>
+
+  {% include "partials/messages.html" %}
+
+  <section class="panel">
+    <div class="profile-layout">
+      {# ---------- Left column ---------- #}
+      <div class="profile-side">
+        <section class="profile-card" aria-label="Your profile">
+          <div class="profile-card__head">
+            <span class="settings-card__avatar" aria-hidden="true">{{ user.first_name|first|upper }}{{ user.last_name|first|upper }}</span>
+            <div>
+              <p class="profile-card__name">{{ user.get_full_name }}</p>
+              <p class="profile-card__status">{% include "staff/kyc_badge.html" with user=user %}</p>
+            </div>
+          </div>
+          {% if next_step %}
+            <div class="profile-card__next">
+              <p>{{ next_step }}</p>
+              {% if user.kyc_status != "pending_review" %}<a class="table-link" href="{% url 'kyc:identity' %}">Continue verification {% include "partials/icons/chevron-right.html" with size=16 %}</a>{% endif %}
+            </div>
+          {% endif %}
+          <dl class="profile-card__rows">
+            <div><dt>Account ID:</dt><dd>{{ account_id }} <button type="button" class="icon-btn icon-btn--small" data-copy-text="{{ account_id }}" aria-label="Copy account ID">{% include "partials/icons/copy.html" with size=20 %}</button></dd></div>
+            <div><dt>Member since:</dt><dd>{{ user.date_joined|date:"F Y" }}</dd></div>
+          </dl>
+          <p class="profile-pop__copied" aria-live="polite" data-copy-note></p>
+        </section>
+
+        <section class="partition">
+          <div class="partition__head"><h2 class="partition__title">Account Details</h2></div>
+          <div class="partition__card">
+            {% if account.status == "active" %}
+              <div class="profile-pop__number-row">
+                <div>
+                  <p class="profile-pop__label">Account Number:</p>
+                  <p class="profile-pop__number profile-number">{{ account.account_number }}</p>
+                </div>
+                <button class="profile-pop__copy" type="button" aria-label="Copy account number" data-copy-text="{{ account.account_number }}">{% include "partials/icons/copy.html" with size=24 %}</button>
+              </div>
+              <p class="profile-pop__label">Account Name:</p>
+              <p class="profile-pop__value">{{ account.account_name|default:user.get_full_name }}</p>
+              <p class="profile-pop__label">Bank Name:</p>
+              <p class="profile-pop__value">{{ account.bank_name }} / PaySplit</p>
+            {% elif account %}
+              <p class="profile-pop__note">Your salary account is not open yet ({{ account.get_status_display|lower }}). <a class="table-link" href="{% url 'payments:salary_account' %}">See details</a></p>
+            {% else %}
+              <p class="profile-pop__note">Your salary account number shows here once identity verification is approved.</p>
+            {% endif %}
+          </div>
+        </section>
+
+        <section class="partition">
+          <div class="partition__head"><h2 class="partition__title">Wallets</h2></div>
+          <div class="profile-wallets">
+            {% for row in wallets %}
+              <a class="profile-wallet wallet-card--{{ row.wallet.accent_color }}" href="{% url 'destinations:wallet_detail' row.wallet.pk %}">
+                <span class="wallet-card__tile">{% include "destinations/wallet_icon.html" with category=row.wallet.category %}</span>
+                <span class="profile-wallet__name"><strong>{{ row.wallet.name }}</strong><small>{{ row.wallet.get_category_display }}</small></span>
+                <span class="profile-wallet__balance">{{ row.balance|naira }}</span>
+                {% include "partials/icons/chevron-right.html" with size=18 %}
+              </a>
+            {% empty %}
+              <p class="profile-pop__note">No wallets yet. <a class="table-link" href="{% url 'destinations:list' %}">Create one</a></p>
+            {% endfor %}
+          </div>
+        </section>
+
+        <section class="partition">
+          <div class="partition__head"><h2 class="partition__title">Here to help</h2></div>
+          <div class="partition__card">
+            <p class="profile-pop__note">Questions about your account? Our support team is available around the clock.</p>
+            <a class="table-link" href="mailto:support@paysplit.app">Contact support {% include "partials/icons/arrow-right.html" with size=16 %}</a>
+          </div>
+        </section>
+      </div>
+
+      {# ---------- Right column ---------- #}
+      <div class="profile-main">
+        <form class="settings-section" method="post" novalidate id="personal">
+          {% csrf_token %}
+          <input type="hidden" name="section" value="personal">
+          <div class="settings-section__head">
+            <div>
+              <h2 class="settings-section__title">Personal details</h2>
+              <p class="settings-section__text">{% if user.is_kyc_approved %}Your name matches your verified identity, so it can no longer be changed here.{% else %}Use your legal name: it must match your BVN or NIN when you verify.{% endif %}</p>
+            </div>
+            <button class="btn-action" type="submit">Save changes</button>
+          </div>
+          <div class="settings-grid">
+            {% include "partials/field.html" with field=personal.first_name %}
+            {% include "partials/field.html" with field=personal.last_name %}
+            <div class="field">
+              <label class="field__label" for="profile-email">Email address</label>
+              <input type="email" id="profile-email" value="{{ user.email }}" disabled>
+              <p class="field__hint">Your sign-in email. Contact support to change it.</p>
+            </div>
+            <div class="field">
+              <label class="field__label" for="id_country">Country</label>
+              <div class="select">
+                <select name="country" id="id_country" data-country-select>
+                  {% for code, name, dial in countries %}
+                    <option value="{{ code }}" data-dial="{{ dial }}" {% if personal.country.value == code %}selected{% endif %}>{{ name }}</option>
+                  {% endfor %}
+                </select>
+                <span class="select__arrow">{% include "partials/icons/arrow-down.html" with size=24 %}</span>
+              </div>
+            </div>
+            <div class="field settings-grid__wide">
+              <label class="field__label" for="id_phone_number">Phone Number</label>
+              <div class="phone-input {% if personal.phone_number.errors %}is-invalid{% endif %}">
+                <span class="phone-input__code" data-dial-code aria-hidden="true">{{ dial_code }}</span>
+                <input type="tel" name="phone_number" id="id_phone_number" value="{{ personal.phone_number.value|default:'' }}" maxlength="20" placeholder="803 456 7890" inputmode="tel" autocomplete="tel-national" {% if personal.phone_number.errors %}aria-invalid="true"{% endif %}>
+              </div>
+              {% for error in personal.phone_number.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+            </div>
+          </div>
+        </form>
+
+        <form class="settings-section" method="post" novalidate id="income">
+          {% csrf_token %}
+          <input type="hidden" name="section" value="income">
+          <div class="settings-section__head">
+            <div>
+              <h2 class="settings-section__title">Salary Income Source</h2>
+              <p class="settings-section__text">Your payday sets your next split date and the reminder 2 days before it. Your salary amount is used to plan your split rules. Changing them does not move any money.</p>
+            </div>
+            <button class="btn-action" type="submit">Save changes</button>
+          </div>
+          <div class="settings-grid">
+            <div class="settings-grid__wide">{% include "partials/field.html" with field=income.employer %}</div>
+            {% include "partials/field.html" with field=income.salary %}
+            <div class="field">
+              <label class="field__label" for="{{ income.payday_day.id_for_label }}">{{ income.payday_day.label }}</label>
+              <div class="select">
+                <select name="payday_day" id="{{ income.payday_day.id_for_label }}">
+                  {% for value, label in income.payday_day.field.choices %}
+                    <option value="{{ value }}" {% if income.payday_day.value|stringformat:"s" == value|stringformat:"s" %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+                <span class="select__arrow">{% include "partials/icons/arrow-down.html" with size=24 %}</span>
+              </div>
+            </div>
+          </div>
+        </form>
+
+        <form class="settings-section" method="post" novalidate id="notifications">
+          {% csrf_token %}
+          <input type="hidden" name="section" value="preferences">
+          <div class="settings-section__head">
+            <div>
+              <h2 class="settings-section__title">Notifications</h2>
+              <p class="settings-section__text">Choose which optional emails you get. You always see every notification in the app, and these choices never change how your money moves.</p>
+            </div>
+            <button class="btn-action" type="submit">Save preferences</button>
+          </div>
+          <div class="channel-tabs" role="list">
+            <span class="channel-tabs__item is-active" role="listitem">Email Notifications</span>
+            <span class="channel-tabs__item is-off" role="listitem" title="Not available yet">Push Notifications <small>Not available yet</small></span>
+            <span class="channel-tabs__item is-off" role="listitem" title="Not available yet">SMS Alerts <small>Not available yet</small></span>
+          </div>
+          {% for field in preferences %}
+            <label class="switch-row" for="{{ field.id_for_label }}">
+              <span>{{ field.label }}</span>
+              <span class="switch">{{ field }}<span class="switch__track" aria-hidden="true"></span></span>
+            </label>
+          {% endfor %}
+          <p class="mandatory-title">Always sent (security and service notices)</p>
+          <ul class="mandatory-list">
+            <li>Email verification codes and password resets</li>
+            <li>Your identity verification result</li>
+            <li>Failed transfers and splits that need your attention</li>
+          </ul>
+        </form>
+
+        <section class="settings-section" id="security">
+          <h2 class="settings-section__title">Security</h2>
+          <form method="post" novalidate class="security-block">
+            {% csrf_token %}
+            <input type="hidden" name="section" value="password">
+            <div class="settings-section__head">
+              <div>
+                <p class="security-block__title">Password</p>
+                <p class="settings-section__text">Last changed {% if user.password_changed_at %}{{ user.password_changed_at|date:"d.m.Y" }}{% else %}when you joined{% endif %}</p>
+              </div>
+              <button class="btn-action btn-action--outline" type="submit">Change password</button>
+            </div>
+            {% for error in password_form.non_field_errors %}<p class="form-error" role="alert">{{ error }}</p>{% endfor %}
+            <div class="settings-grid settings-grid--one">
+              {% include "partials/password_field.html" with field=password_form.old_password %}
+              {% include "partials/password_field.html" with field=password_form.new_password1 %}
+              {% include "partials/password_field.html" with field=password_form.new_password2 %}
+            </div>
+          </form>
+
+          <form method="post" action="{% url 'profiles:close' %}" novalidate class="security-block security-block--danger">
+            {% csrf_token %}
+            <p class="security-block__title">Close account</p>
+            <p class="settings-section__text">Closing your account pauses all your split rules and signs you out for good. Your transactions, receipts and statements are kept, as financial records must be. This cannot be undone here.</p>
+            {% if close_block %}
+              <p class="form-error" role="status">You cannot close your account yet. {{ close_block }} Contact support to move the money out first.</p>
+            {% else %}
+              <div class="settings-grid settings-grid--one">
+                {% include "partials/password_field.html" with field=close_form.password %}
+              </div>
+              <button class="btn-danger" type="submit">Close my account</button>
+            {% endif %}
+          </form>
+        </section>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+  {% load static %}<script src="{% static 'js/onboarding.js' %}" defer></script>
+{% endblock %}

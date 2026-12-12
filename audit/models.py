@@ -1,6 +1,6 @@
 """
 The audit log: who did what and when, for sensitive actions (scope §6 "Audit log": rule changes,
-disbursements, verification and logins; PRD FR-33: admin settings changes; PRD 10.6: admin actions).
+disbursements, verification and logins; PRD FR-25 and FR-33: profile and settings changes; PRD 10.6: admin actions).
 Rows are only ever added, never changed or deleted.
 """
 from django.conf import settings
@@ -17,6 +17,11 @@ class AuditLog(models.Model):
     RULE_ACTIVATED = "rule_activated"
     RULE_DELETED = "rule_deleted"
     VERIFICATION = "verification"
+    PROFILE_UPDATED = "profile_updated"
+    SALARY_SOURCE_UPDATED = "salary_source_updated"
+    PREFERENCES_UPDATED = "preferences_updated"
+    PASSWORD_CHANGED = "password_changed"
+    ACCOUNT_CLOSED = "account_closed"
     # Disbursements (done by the system, so they have no actor)
     SPLIT_FINISHED = "split_finished"
     PAYOUT_PAID = "payout_paid"
@@ -39,6 +44,11 @@ class AuditLog(models.Model):
         (RULE_ACTIVATED, "Activated a split rule"),
         (RULE_DELETED, "Deleted a split rule"),
         (VERIFICATION, "Identity verification result"),
+        (PROFILE_UPDATED, "Updated personal details"),
+        (SALARY_SOURCE_UPDATED, "Updated salary income source"),
+        (PREFERENCES_UPDATED, "Changed notification preferences"),
+        (PASSWORD_CHANGED, "Changed password"),
+        (ACCOUNT_CLOSED, "Closed account"),
         (SPLIT_FINISHED, "Salary split finished"),
         (PAYOUT_PAID, "Payout paid"),
         (PAYOUT_FAILED, "Payout failed"),

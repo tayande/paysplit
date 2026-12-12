@@ -47,6 +47,15 @@ class User(AbstractUser):
     # Set when the user finishes (or skips) "Configure your Salary Partitions" on the dashboard
     setup_completed_at = models.DateTimeField(null=True, blank=True)
 
+    # Profile & Settings (PRD FR-24, FR-25)
+    password_changed_at = models.DateTimeField(null=True, blank=True)  # stamped by set_password below
+    closed_at = models.DateTimeField(null=True, blank=True)  # account closed by the user; records are kept
+    # Optional emails the user can switch off (FR-24). Mandatory notices are always sent.
+    email_salary_received = models.BooleanField(default=True)
+    email_receipts = models.BooleanField(default=True)
+    email_reminders = models.BooleanField(default=True)
+    email_monthly_summary = models.BooleanField(default=True)
+
     # Identity verification (KYC) status, using the PRD's statuses (FR-05).
     # Money can only move once this is "approved" (FR-06); the KYC flow itself comes with the KYC feature.
     KYC_NOT_STARTED = "not_started"
@@ -66,6 +75,11 @@ class User(AbstractUser):
     REQUIRED_FIELDS = ["first_name", "last_name"]
 
     objects = UserManager()
+
+    def set_password(self, raw_password):
+        """Every password change (sign-up, reset, Settings) records when it happened, shown in Settings."""
+        super().set_password(raw_password)
+        self.password_changed_at = timezone.now()
 
     @property
     def is_kyc_approved(self):

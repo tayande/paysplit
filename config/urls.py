@@ -21,6 +21,7 @@ urlpatterns = [
     path("notifications/", include("notifications.urls")),
     path("transactions/", include("transactions.urls")),
     path("dashboard/", include("dashboard.urls")),
+    path("profile/", include("profiles.urls")),
     path("staff/", include("staff.urls")),
     path("admin/", admin.site.urls),
 ]

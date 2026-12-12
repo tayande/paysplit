@@ -12,6 +12,8 @@ class Notification(models.Model):
     PAYOUT_FAILED = "payout_failed"
     UPCOMING_SPLIT = "upcoming_split"
     MONTHLY_SUMMARY = "monthly_summary"
+    VERIFICATION_RESULT = "verification_result"
+    DISBURSEMENT_RECEIPT = "disbursement_receipt"
     KIND_CHOICES = [
         (SALARY_RECEIVED, "Salary received"),
         (SPLIT_COMPLETED, "Split completed"),
@@ -19,7 +21,19 @@ class Notification(models.Model):
         (PAYOUT_FAILED, "Payout failed"),
         (UPCOMING_SPLIT, "Upcoming split"),
         (MONTHLY_SUMMARY, "Monthly summary"),
+        (VERIFICATION_RESULT, "Verification result"),
+        (DISBURSEMENT_RECEIPT, "Disbursement receipt"),
     ]
+
+    # Emails the user may switch off in Settings (PRD FR-24), by kind -> the User field that holds the choice.
+    # Every other kind is a mandatory service notice (failed payouts, splits needing attention, verification).
+    OPTIONAL_EMAILS = {
+        SALARY_RECEIVED: "email_salary_received",
+        SPLIT_COMPLETED: "email_receipts",
+        DISBURSEMENT_RECEIPT: "email_receipts",
+        UPCOMING_SPLIT: "email_reminders",
+        MONTHLY_SUMMARY: "email_monthly_summary",
+    }
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications")
     kind = models.CharField(max_length=30, choices=KIND_CHOICES)

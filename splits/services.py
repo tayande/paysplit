@@ -137,6 +137,9 @@ def _create_item(execution, planned, salary):
     if rule.is_wallet_rule:
         transfer(salary, rule.wallet.ledger_account, item.amount_kobo, item.reference, f"Split to wallet {item.destination_name}")
         item.status = SplitItem.SUCCESSFUL
+        item.save(update_fields=["status", "updated_at"])
+        notifications.disbursement_receipt(item)
+        return item
     else:
         # Set the money aside until the bank confirms the payout
         transfer(salary, get_payouts_in_transit_account(), item.amount_kobo, item.reference, f"Split to {item.destination_name}")
@@ -180,6 +183,7 @@ def apply_transfer_result(item, result):
             transfer(get_payouts_in_transit_account(), get_external_account(), item.amount_kobo,
                      f"{item.reference}-PAID", f"Paid to {item.destination_name}")
             item.status = SplitItem.SUCCESSFUL
+            notifications.disbursement_receipt(item)
             record(AuditLog.PAYOUT_PAID, target_user=user,
                    details=f"{format_naira(item.amount_kobo)} to {item.destination_name}, reference {item.reference}")
         elif item.status == SplitItem.PENDING and result.status in (TransferResult.FAILED, TransferResult.REVERSED):
