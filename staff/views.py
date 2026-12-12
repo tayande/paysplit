@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.forms import PasswordChangeForm
 from django.core.paginator import Paginator
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -9,6 +10,8 @@ from accounts import services as account_services
 from accounts.views import REMEMBER_ME_SECONDS
 from accounts.forms import DIAL_CODES, SUPPORTED_COUNTRIES, LoginForm
 from accounts.models import User
+from audit.models import AuditLog
+from audit.services import record
 from destinations.models import Wallet
 from destinations.services import wallet_balance
 from kyc.models import KycVerification
@@ -21,7 +24,6 @@ from transactions import services as transaction_services
 from . import services
 from .access import staff_required
 from .forms import PaySalaryForm, StaffProfileForm
-from .models import AuditLog
 
 PER_PAGE = 10
 TABS = [
@@ -57,13 +59,13 @@ def login_view(request):
             user = authenticate(request, email=email, password=form.cleaned_data["password"])
             if user is None or not user.is_staff:
                 account_services.record_login_failure(email)
-                services.audit(request, AuditLog.LOGIN_REFUSED, details=email, actor=user if user else None)
+                record(AuditLog.STAFF_LOGIN_REFUSED, actor=user, details=email, request=request)
                 error = "Incorrect email or password."
             else:
                 account_services.clear_login_failures(email)
                 login(request, user)
                 request.session.set_expiry(REMEMBER_ME_SECONDS if form.cleaned_data["remember"] else 0)
-                services.audit(request, AuditLog.LOGIN)
+                record(AuditLog.STAFF_LOGIN, request=request)
                 return redirect("staff:overview")
     return render(request, "staff/login.html", {"form": form, "error": error})
 
@@ -136,9 +138,12 @@ def pay_salary_view(request, pk):
     initial = {"amount": f"{user.expected_salary_kobo // 100:,}" if user.expected_salary_kobo else ""}
     form = PaySalaryForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
-        ok, message = services.pay_salary(request, user, form.cleaned_data["amount"])
-        (messages.success if ok else messages.error)(request, message)
-        return redirect("staff:users")
+        credit, message = services.pay_salary(request, user, form.cleaned_data["amount"])
+        if credit is None:
+            messages.error(request, message)
+            return redirect("staff:users")
+        messages.success(request, message)
+        return redirect("staff:run_detail", pk=credit.pk)  # straight to the split breakdown
     context = _users_context(request)
     context.update({
         "pay_user": user,
@@ -161,7 +166,7 @@ def user_detail_view(request, pk):
     tab = request.GET.get("tab", "transactions")
     tab = tab if tab in dict(TABS) else "transactions"
     if "page" not in request.GET and "q" not in request.GET and "filter" not in request.GET:
-        services.audit(request, AuditLog.VIEW_USER, user, f"Opened the {dict(TABS)[tab]} tab")
+        record(AuditLog.VIEW_USER, target_user=user, details=f"Opened the {dict(TABS)[tab]} tab", request=request)
 
     context = {
         "member": user,
@@ -233,6 +238,67 @@ def _tab_context(request, user, tab, search, chosen):
     }
 
 
+# ---------- Salary runs (admin pay-ins) ----------
+
+RUN_FILTERS = [("all", "All"), ("successful", "Successful"), ("partially_completed", "Partial"),
+               ("pending", "Pending"), ("failed", "Failed"), ("not_split", "Not split")]
+
+
+@staff_required
+def runs_view(request):
+    """
+    Salary runs (PRD 10.6): every salary paid from the admin area, with the user, amount, administrator,
+    time, reference and result. Search by user; filter by result. Each row opens its breakdown.
+    """
+    runs = services.admin_runs()
+    search = request.GET.get("q", "").strip()
+    if search:
+        runs = runs.filter(salary_account__user__in=services.search_users(services.customers(), search))
+    status = request.GET.get("status", "all")
+    if status == "not_split":
+        runs = runs.filter(split_execution__isnull=True)
+    elif status in dict(RUN_FILTERS) and status != "all":
+        runs = runs.filter(split_execution__status=status)
+    else:
+        status = "all"
+    page, page_range = _paged(request, runs)
+    return render(request, "staff/runs.html", {
+        "page": page, "page_range": page_range, "search": search, "status": status, "filters": RUN_FILTERS,
+    })
+
+
+@staff_required
+def run_detail_view(request, pk):
+    """One admin run: the amount paid, and each rule's destination, requested and allocated amount and result."""
+    credit = get_object_or_404(services.admin_runs(), pk=pk)
+    context = {"credit": credit, "member": credit.salary_account.user}
+    context.update(services.run_breakdown(credit))
+    return render(request, "staff/run_detail.html", context)
+
+
+# ---------- Audit log ----------
+
+@staff_required
+def audit_log_view(request):
+    """The audit log, read-only (scope §6): who did what and when. Search by person or details; filter by action."""
+    entries = AuditLog.objects.select_related("actor", "target_user")
+    search = request.GET.get("q", "").strip()
+    if search:
+        entries = entries.filter(
+            Q(actor__email__icontains=search) | Q(target_user__email__icontains=search) | Q(details__icontains=search)
+        )
+    action = request.GET.get("action", "")
+    if action in dict(AuditLog.ACTION_CHOICES):
+        entries = entries.filter(action=action)
+    else:
+        action = ""
+    page, page_range = _paged(request, entries)
+    return render(request, "staff/audit_log.html", {
+        "page": page, "page_range": page_range, "search": search, "action": action,
+        "actions": AuditLog.ACTION_CHOICES,
+    })
+
+
 # ---------- Settings ----------
 
 def _national(user):
@@ -264,14 +330,14 @@ def settings_view(request):
         staff_user.country = data["country"]
         staff_user.phone_number = data["phone_number"]
         staff_user.save(update_fields=["first_name", "last_name", "country", "phone_number"])
-        services.audit(request, AuditLog.UPDATE_PROFILE, details="Name and phone number")
+        record(AuditLog.UPDATE_PROFILE, details="Name and phone number", request=request)
         messages.success(request, "Your details were saved.")
         return redirect("staff:settings")
 
     if request.method == "POST" and request.POST.get("form") == "password" and password_form.is_valid():
         password_form.save()
         update_session_auth_hash(request, password_form.user)  # stay signed in after the change
-        services.audit(request, AuditLog.CHANGE_PASSWORD)
+        record(AuditLog.CHANGE_PASSWORD, request=request)
         messages.success(request, "Your password was changed.")
         return redirect("staff:settings")
 

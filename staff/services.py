@@ -1,5 +1,5 @@
 """
-The staff side: the numbers on Overview and Manage Users, one user's details, Pay salary, and the audit log.
+The staff side: the numbers on Overview and Manage Users, one user's details, Pay salary and its runs.
 Staff only read users' data here; the one money action is Pay salary, which is the sandbox simulator.
 """
 from django.db.models import Q, Sum
@@ -7,6 +7,8 @@ from django.utils import timezone
 
 from accounts.forms import SUPPORTED_COUNTRIES
 from accounts.models import User
+from audit.models import AuditLog
+from audit.services import record
 from destinations.models import Beneficiary, Wallet
 from destinations.services import wallet_balance
 from ledger.money import format_naira
@@ -14,22 +16,9 @@ from payments.models import SalaryAccount, SalaryCredit
 from payments.services import SandboxOnly, simulate_salary_credit
 from splits.models import SplitRule
 
-from .models import AuditLog
 
 COUNTRY_NAMES = {code: name for code, name, _ in SUPPORTED_COUNTRIES}
 PENDING_KYC = ["in_progress", "pending_review", "action_required"]
-
-
-def audit(request, action, target_user=None, details="", actor=None):
-    """Write one audit log row. `actor` is given only when nobody is signed in yet (a refused sign-in)."""
-    actor = actor if actor is not None else (request.user if request.user.is_authenticated else None)
-    AuditLog.objects.create(
-        actor=actor,
-        action=action,
-        target_user=target_user,
-        details=details[:300],
-        ip_address=request.META.get("REMOTE_ADDR"),
-    )
 
 
 def customers():
@@ -90,21 +79,54 @@ def user_cards(user):
 def pay_salary(request, user, amount_kobo):
     """
     Pay salary (sandbox): records a salary for this user through the same code as a real payment, which
-    then splits it by their rules. Refused with live keys. Every attempt is written to the audit log.
-    Returns (ok, message).
+    then splits it by their rules. The salary records which admin paid it, so it shows as an admin run.
+    Refused with live keys. Every attempt is written to the audit log.
+    Returns (salary credit, message); the credit is None when refused.
     """
     account = SalaryAccount.objects.filter(user=user, status=SalaryAccount.ACTIVE).first()
     if account is None:
-        audit(request, AuditLog.PAY_SALARY_REFUSED, user, "No active salary account")
-        return False, f"{user.get_full_name()} has no active salary account yet."
+        record(AuditLog.PAY_SALARY_REFUSED, target_user=user, details="No active salary account", request=request)
+        return None, f"{user.get_full_name()} has no active salary account yet."
     try:
-        credit = simulate_salary_credit(account, amount_kobo, sender_name="PaySplit staff (sandbox)")
+        credit = simulate_salary_credit(
+            account, amount_kobo, sender_name="PaySplit staff (sandbox)", paid_by=request.user
+        )
     except (SandboxOnly, ValueError) as error:  # both are reasons to refuse, shown to staff
-        audit(request, AuditLog.PAY_SALARY_REFUSED, user, str(error))
-        return False, str(error)
-    audit(request, AuditLog.PAY_SALARY, user,
-          f"{format_naira(amount_kobo)}, ledger {credit.ledger_transaction.reference}")
-    return True, f"{format_naira(amount_kobo)} paid to {user.get_full_name()}. It has been split by their rules."
+        record(AuditLog.PAY_SALARY_REFUSED, target_user=user, details=str(error), request=request)
+        return None, str(error)
+    record(AuditLog.PAY_SALARY, target_user=user, request=request,
+           details=f"{format_naira(amount_kobo)}, reference {credit.ledger_transaction.reference}")
+    return credit, f"{format_naira(amount_kobo)} paid to {user.get_full_name()}."
+
+
+def admin_runs():
+    """Salary payments made by staff from the admin area (PRD 10.6: history of admin-initiated runs)."""
+    return (
+        SalaryCredit.objects.filter(paid_by__isnull=False)
+        .select_related("salary_account__user", "paid_by", "ledger_transaction", "split_execution")
+        .order_by("-recorded_at", "-pk")
+    )
+
+
+def run_breakdown(credit):
+    """
+    One admin run's result: each rule's destination, requested and allocated amount, status or skip
+    reason, and the salary left over (PRD 10.6). A rule is paid in full or not at all, so the allocated
+    amount is the requested amount when it was paid (or is waiting for the bank), and zero otherwise.
+    """
+    execution = getattr(credit, "split_execution", None)
+    items = list(execution.items.all()) if execution else []
+    rows = []
+    for item in items:
+        allocated = item.amount_kobo if item.status in ("successful", "pending") else 0
+        rows.append({"item": item, "requested": item.amount_kobo, "allocated": allocated})
+    allocated_total = sum(row["allocated"] for row in rows)
+    return {
+        "execution": execution,
+        "rows": rows,
+        "allocated_total": allocated_total,
+        "remaining": credit.amount_kobo - allocated_total,
+    }
 
 
 def search_users(users, text):

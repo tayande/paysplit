@@ -46,6 +46,10 @@ class SalaryCredit(models.Model):
     ledger_transaction = models.OneToOneField(LedgerTransaction, on_delete=models.PROTECT, related_name="salary_credit")
     # True for a sandbox test payment created by staff, never for a payment reported by the provider
     is_simulated = models.BooleanField(default=False)
+    # The staff member who paid it from the admin area (sandbox only); empty for a real employer payment
+    paid_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="salaries_paid"
+    )
     recorded_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

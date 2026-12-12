@@ -13,7 +13,7 @@ from payments.models import SalaryAccount, SalaryCredit
 from splits.models import SplitRule
 
 from . import services
-from .models import AuditLog
+from audit.models import AuditLog
 
 PASSWORD = "Str0ng-pass-2026"
 
@@ -65,13 +65,13 @@ class LoginTests(StaffTestCase):
     def test_staff_can_sign_in_and_it_is_audited(self):
         response = self.client.post(reverse("staff:login"), {"email": "admin@paysplit.test", "password": PASSWORD})
         self.assertRedirects(response, reverse("staff:overview"))
-        self.assertTrue(AuditLog.objects.filter(actor=self.staff, action=AuditLog.LOGIN).exists())
+        self.assertTrue(AuditLog.objects.filter(actor=self.staff, action=AuditLog.STAFF_LOGIN).exists())
 
     def test_a_customer_is_refused_with_the_same_message_as_a_wrong_password(self):
         response = self.client.post(reverse("staff:login"), {"email": "ada@example.com", "password": PASSWORD})
         self.assertContains(response, "Incorrect email or password.")
         self.assertNotIn("_auth_user_id", self.client.session)
-        self.assertTrue(AuditLog.objects.filter(action=AuditLog.LOGIN_REFUSED, details="ada@example.com").exists())
+        self.assertTrue(AuditLog.objects.filter(action=AuditLog.STAFF_LOGIN_REFUSED, details="ada@example.com").exists())
 
     def test_wrong_password_is_refused(self):
         response = self.client.post(reverse("staff:login"), {"email": "admin@paysplit.test", "password": "wrong"})
@@ -109,9 +109,10 @@ class PaySalaryTests(StaffTestCase):
 
         response = self.client.post(reverse("staff:pay_salary", args=[self.customer.pk]), {"amount": "250,000"})
 
-        self.assertRedirects(response, reverse("staff:users"))
         credit = SalaryCredit.objects.get(salary_account__user=self.customer)
+        self.assertRedirects(response, reverse("staff:run_detail", args=[credit.pk]))  # straight to the breakdown
         self.assertTrue(credit.is_simulated)
+        self.assertEqual(credit.paid_by, self.staff)
         self.assertEqual(credit.amount_kobo, 250_000_00)
         self.assertEqual(wallet_balance(savings), 25_000_00)  # 10% split straight away
         self.assertTrue(AuditLog.objects.filter(actor=self.staff, action=AuditLog.PAY_SALARY,
@@ -210,3 +211,54 @@ class SettingsTests(StaffTestCase):
         })
         self.staff.refresh_from_db()
         self.assertTrue(self.staff.check_password(PASSWORD))
+
+
+@override_settings(PAYMENTS_SANDBOX=True)
+class SalaryRunTests(StaffTestCase):
+    def setUp(self):
+        super().setUp()
+        self.savings = create_wallet(self.customer, "Savings", "savings", "green")
+        SplitRule.objects.create(user=self.customer, name="Save", wallet=self.savings, amount_type=SplitRule.FIXED,
+                                 fixed_kobo=20_000_00, priority=1, status=SplitRule.ACTIVE)
+        SplitRule.objects.create(user=self.customer, name="Big", wallet=create_wallet(self.customer, "Car", "other", "blue"),
+                                 amount_type=SplitRule.FIXED, fixed_kobo=900_000_00, priority=2, status=SplitRule.ACTIVE)
+        self.sign_in_staff()
+        self.client.post(reverse("staff:pay_salary", args=[self.customer.pk]), {"amount": "100,000"})
+        self.credit = SalaryCredit.objects.get()
+
+    def test_breakdown_shows_requested_allocated_skipped_and_remaining(self):
+        breakdown = services.run_breakdown(self.credit)
+        self.assertEqual([r["requested"] for r in breakdown["rows"]], [20_000_00, 900_000_00])
+        self.assertEqual([r["allocated"] for r in breakdown["rows"]], [20_000_00, 0])  # the second was skipped
+        self.assertEqual(breakdown["remaining"], 80_000_00)
+        response = self.client.get(reverse("staff:run_detail", args=[self.credit.pk]))
+        self.assertContains(response, "Skipped")
+        self.assertContains(response, "Grace Admin")  # which administrator paid it
+
+    def test_runs_list_and_filters(self):
+        response = self.client.get(reverse("staff:runs"))
+        self.assertContains(response, self.credit.ledger_transaction.reference)
+        response = self.client.get(reverse("staff:runs"), {"status": "failed"})
+        self.assertNotContains(response, self.credit.ledger_transaction.reference)
+
+    def test_employer_salaries_are_not_admin_runs(self):
+        from payments.services import simulate_salary_credit
+        simulate_salary_credit(self.customer.salary_account, 1000_00)  # e.g. the simulate_salary command
+        self.assertEqual(services.admin_runs().count(), 1)
+
+
+class AuditLogPageTests(StaffTestCase):
+    def test_lists_entries_with_search_and_action_filter(self):
+        AuditLog.objects.create(actor=self.customer, action=AuditLog.LOGIN)
+        AuditLog.objects.create(action=AuditLog.PAYOUT_PAID, target_user=self.customer, details="to Mum")
+        self.sign_in_staff()
+        response = self.client.get(reverse("staff:audit_log"), {"action": AuditLog.PAYOUT_PAID})
+        self.assertContains(response, "to Mum")
+        self.assertContains(response, "System")
+        self.assertNotContains(response, "<td>Signed in</td>", html=False)
+        response = self.client.get(reverse("staff:audit_log"), {"q": "nothing-like-this"})
+        self.assertContains(response, "Nothing matches.")
+
+    def test_customers_cannot_open_it(self):
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.get(reverse("staff:audit_log")).status_code, 404)

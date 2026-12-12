@@ -5,6 +5,9 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from audit.models import AuditLog
+from audit.services import record
+
 from . import services
 from .forms import SplitRuleForm
 from .models import SplitExecution, SplitItem, SplitRule
@@ -68,6 +71,7 @@ def rule_create_view(request):
         status = SplitRule.DRAFT if request.POST.get("action") == "draft" else SplitRule.ACTIVE
         if form.check_percent_total(status):
             rule = services.save_rule(request.user, form.cleaned_data, status)
+            record(AuditLog.RULE_CREATED, request=request, details=f"{rule.name}: {rule.method_display} ({rule.get_status_display()})")
             messages.success(request, f"{rule.name} {'saved as a draft' if status == SplitRule.DRAFT else 'is active'}.")
             return redirect("splits:rules")
 
@@ -83,6 +87,7 @@ def rule_edit_view(request, pk):
     form = SplitRuleForm(request.POST or None, user=request.user, rule=rule)
     if request.method == "POST" and form.is_valid() and form.check_percent_total(rule.status):
         services.save_rule(request.user, form.cleaned_data, rule.status, rule=rule)
+        record(AuditLog.RULE_UPDATED, request=request, details=f"{rule.name}: {rule.method_display}")
         messages.success(request, f"{rule.name} updated.")
         return redirect("splits:rules")
 
@@ -107,6 +112,8 @@ def rule_toggle_view(request, pk):
         rule.status = SplitRule.ACTIVE
         messages.success(request, f"{rule.name} is active.")
     rule.save(update_fields=["status", "updated_at"])
+    action = AuditLog.RULE_ACTIVATED if rule.status == SplitRule.ACTIVE else AuditLog.RULE_PAUSED
+    record(action, request=request, details=rule.name)
     return redirect("splits:rules")
 
 
@@ -117,6 +124,7 @@ def rule_delete_view(request, pk):
     if request.method == "POST":
         name = rule.name
         rule.delete()
+        record(AuditLog.RULE_DELETED, request=request, details=name)
         messages.success(request, f"{name} deleted.")
         return redirect("splits:rules")
     context = _rules_context(request)

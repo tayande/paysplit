@@ -39,3 +39,8 @@
   document.addEventListener("click", function (event) { if (profile.open && !profile.contains(event.target)) profile.open = false; });
   document.addEventListener("keydown", function (event) { if (event.key === "Escape" && profile.open) profile.open = false; });
 })();
+
+// A dropdown filter marked data-auto-submit applies as soon as a choice is made (e.g. the staff audit log)
+document.querySelectorAll("[data-auto-submit]").forEach((select) => {
+  select.addEventListener("change", () => select.form.submit());
+});

@@ -107,7 +107,7 @@
                 <td>{{ credit.ledger_transaction.reference }}</td>
                 <td>{% if credit.is_simulated %}<span class="badge badge--info">Simulated</span>{% else %}<span class="badge badge--success">Completed</span>{% endif %}</td>
                 <td class="amount amount--out">{{ credit.amount_kobo|naira }}</td>
-                <td class="data-table__right"><a class="row-chevron" href="{% url 'staff:user_detail' member.pk %}" aria-label="View {{ member.get_full_name }}">{% include "partials/icons/chevron-right.html" with size=18 %}</a></td>
+                <td class="data-table__right">{% if credit.paid_by_id %}<a class="row-chevron" href="{% url 'staff:run_detail' credit.pk %}" aria-label="Open this salary run">{% else %}<a class="row-chevron" href="{% url 'staff:user_detail' member.pk %}" aria-label="View {{ member.get_full_name }}">{% endif %}{% include "partials/icons/chevron-right.html" with size=18 %}</a></td>
               </tr>
               {% endwith %}
             {% empty %}
@@ -118,6 +118,7 @@
       </div>
       <div class="table-card__foot">
         <p class="table-card__count">Showing {{ payments|length }} of {{ payment_total|intcomma }} payment{{ payment_total|pluralize }}</p>
+        <a class="table-link" href="{% url 'staff:runs' %}">View Full Ledger {% include "partials/icons/chevron-right.html" with size=16 %}</a>
       </div>
     </section>
   </section>

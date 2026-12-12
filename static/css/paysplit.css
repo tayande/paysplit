@@ -1821,3 +1821,7 @@ button.sheet__close { border: 0; background: none; cursor: pointer; }
 a.profile__pill { text-decoration: none; color: inherit; }
 button.btn-action { border: 0; font: inherit; cursor: pointer; }
 .page > .staff-settings { margin-top: 20px; }
+.select--compact select { height: 39px; padding: 0 40px 0 12px; font-size: 14px; }
+.select--compact .select__arrow { right: 10px; }
+.audit-details { min-width: 260px; white-space: normal; }
+.alloc-card__label a { color: var(--blue-500); text-decoration: none; }

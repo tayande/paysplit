@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% comment %}
-  Layout for staff pages (Figma "Admin"): the same top bar as the user side, with Overview, Manage Users
-  and Settings. A page marks its own nav link with the matching nav_ block.
+  Layout for staff pages (Figma "Admin"): the same top bar as the user side, with Overview, Manage Users,
+  Audit Log (not in the Figma designs; added so staff can read the audit log) and Settings. A page marks its own nav link with the matching nav_ block.
 {% endcomment %}
 
 {% block body_class %}app{% endblock %}
@@ -12,6 +12,7 @@
   <nav class="app-nav" aria-label="Staff">
     <a class="app-nav__link {% block nav_overview %}{% endblock %}" href="{% url 'staff:overview' %}">Overview</a>
     <a class="app-nav__link {% block nav_users %}{% endblock %}" href="{% url 'staff:users' %}">Manage Users</a>
+    <a class="app-nav__link {% block nav_audit %}{% endblock %}" href="{% url 'staff:audit_log' %}">Audit Log</a>
     <a class="app-nav__link {% block nav_settings %}{% endblock %}" href="{% url 'staff:settings' %}">Settings</a>
   </nav>
   <div class="app-bar__tools">
