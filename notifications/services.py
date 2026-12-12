@@ -181,12 +181,14 @@ def run_scheduled_jobs():
     Everything that runs on a schedule (hourly), in one place. Every step is safe to repeat:
     1. reconcile salary accounts with HePaid (catches any missed webhook),
     2. check payouts still waiting for the bank,
-    3. upcoming-split reminders, 4. monthly summaries.
+    3. reconciliation checks (payouts waiting too long, ledger balance),
+    4. upcoming-split reminders, 5. monthly summaries.
     """
     from payments import get_provider
     from payments.models import SalaryAccount
     from payments.provider import ProviderError
     from payments.services import sync_salary_credits
+    from reconciliation.services import run_checks
     from splits.services import check_pending_payouts
 
     provider = get_provider()
@@ -199,6 +201,7 @@ def run_scheduled_jobs():
     return {
         "new_salaries": new_salaries,
         "payouts_checked": check_pending_payouts(provider),
+        "reconciliation": run_checks(),
         "reminders": send_upcoming_reminders(),
         "summaries": send_monthly_summaries(),
     }

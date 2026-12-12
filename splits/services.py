@@ -204,7 +204,22 @@ def apply_transfer_result(item, result):
             record(AuditLog.PAYOUT_FAILED, target_user=user,
                    details=f"{format_naira(item.amount_kobo)} to {item.destination_name}, reference {item.reference}: reversed")
         else:
-            return  # still pending, or already recorded
+            # Still pending, or already recorded. But if HePaid now contradicts a payout we finalised
+            # (paid vs failed), that is a mismatch a person must look at (scope §5: surfaced, not ignored).
+            contradicts = (item.status == SplitItem.FAILED and result.status == TransferResult.SUCCEEDED) or (
+                item.status == SplitItem.SUCCESSFUL and result.status == TransferResult.FAILED
+            )
+            if contradicts:
+                from reconciliation.models import ReconciliationAlert
+                from reconciliation.services import raise_alert
+
+                raise_alert(
+                    ReconciliationAlert.PROVIDER_MISMATCH, item.reference,
+                    f"We recorded {format_naira(item.amount_kobo)} to {item.destination_name} as "
+                    f"{item.get_status_display().lower()}, but HePaid now says {result.status}.",
+                    user=user, amount_kobo=item.amount_kobo,
+                )
+            return
 
         item.save(update_fields=["status", "reason", "updated_at"])
         _update_status(item.execution)

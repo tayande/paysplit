@@ -52,6 +52,7 @@ urlpatterns = [
     path("users/<int:pk>/pay-salary/", views.pay_salary_view, name="pay_salary"),
     path("salary-transactions/", views.salary_list_view, name="salaries"),
     path("salary-transactions/<int:pk>/", views.salary_detail_view, name="salary_detail"),
+    path("needs-attention/", views.alerts_view, name="alerts"),
     path("audit-log/", views.audit_log_view, name="audit_log"),
     path("settings/", views.settings_view, name="settings"),
 ]

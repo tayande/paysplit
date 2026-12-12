@@ -14,6 +14,8 @@ from accounts.forms import DIAL_CODES, SUPPORTED_COUNTRIES, LoginForm
 from accounts.models import User
 from audit.models import AuditLog
 from audit.services import record
+from reconciliation import services as reconciliation
+from reconciliation.models import ReconciliationAlert
 from destinations.models import Wallet
 from destinations.services import wallet_balance
 from kyc.models import KycVerification
@@ -92,6 +94,7 @@ def overview_view(request):
         payments = payments.filter(salary_account__user__in=services.search_users(users, pay_search))
     return render(request, "staff/overview.html", {
         "numbers": services.overview_numbers(),
+        "open_alerts": reconciliation.open_alerts().count(),
         "recent_users": recent_users,
         "user_total": users.count(),
         "payments": payments[:7],
@@ -286,6 +289,29 @@ def salary_detail_view(request, pk):
     context = {"credit": credit, "member": credit.salary_account.user}
     context.update(services.salary_breakdown(credit))
     return render(request, "staff/salary_detail.html", context)
+
+
+# ---------- Reconciliation alerts ----------
+
+@staff_required
+def alerts_view(request):
+    """
+    Needs attention (scope §5 "Reconciliation": mismatches are surfaced): open reconciliation alerts with
+    the user, amount, reference and age, plus the last closed ones. Staff close an alert with a note.
+    """
+    if request.method == "POST":
+        alert = get_object_or_404(ReconciliationAlert, pk=request.POST.get("alert"), resolved_at__isnull=True)
+        note = request.POST.get("note", "").strip()
+        if not note:
+            messages.error(request, "Add a note saying what was checked or done before closing the alert.")
+        else:
+            reconciliation.close_alert(alert, note, by=request.user)
+            record(AuditLog.ALERT_RESOLVED, target_user=alert.user, request=request,
+                   details=f"{alert.get_kind_display()} {alert.reference}: {note}")
+            messages.success(request, "The alert was closed.")
+        return redirect("staff:alerts")
+    closed = ReconciliationAlert.objects.filter(resolved_at__isnull=False).select_related("user", "resolved_by")[:20]
+    return render(request, "staff/alerts.html", {"alerts": reconciliation.open_alerts(), "closed": closed})
 
 
 # ---------- Audit log ----------

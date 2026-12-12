@@ -34,6 +34,7 @@ class AuditLog(models.Model):
     PAY_SALARY_REFUSED = "pay_salary_refused"
     UPDATE_PROFILE = "update_profile"
     CHANGE_PASSWORD = "change_password"
+    ALERT_RESOLVED = "alert_resolved"
 
     ACTION_CHOICES = [
         (LOGIN, "Signed in"),
@@ -59,6 +60,7 @@ class AuditLog(models.Model):
         (PAY_SALARY_REFUSED, "Staff pay salary refused"),
         (UPDATE_PROFILE, "Staff updated own profile"),
         (CHANGE_PASSWORD, "Staff changed own password"),
+        (ALERT_RESOLVED, "Staff closed a reconciliation alert"),
     ]
 
     # Who did it. Empty when the system did it (a split or payout) or nobody was signed in (a failed sign-in).
