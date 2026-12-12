@@ -1,8 +1,8 @@
 """
 Telling users what happened to their money: in the app (the bell) and by email.
 
-Events: salary received, split finished (or needs attention), a payout failed, an upcoming split,
-and the monthly summary. Scheduled messages carry a key (e.g. "summary:2026-11") so a job that runs
+Events: salary received, split finished (or needs attention), a receipt for each successful disbursement,
+a payout failed, the identity verification result, an upcoming split, and the monthly summary. Scheduled messages carry a key (e.g. "summary:2026-11") so a job that runs
 twice never sends them twice.
 """
 import calendar
@@ -33,9 +33,20 @@ def notify(user, kind, title, body, link="", key=None, email=True):
             notification = Notification.objects.create(user=user, kind=kind, title=title, body=body, link=link, key=key)
     except IntegrityError:
         return None  # already sent (same key)
-    if email:
+    if email and wants_email(user, kind):
         transaction.on_commit(lambda: _send_email(user, title, body, link))
     return notification
+
+
+def wants_email(user, kind):
+    """
+    Optional emails follow the user's Settings (PRD FR-24); mandatory notices always go. Preferences only
+    decide whether an email is sent: the in-app notification is always saved, and money moves the same.
+    """
+    if user.closed_at:
+        return False
+    field = Notification.OPTIONAL_EMAILS.get(kind)
+    return getattr(user, field) if field else True
 
 
 def _send_email(user, title, body, link):
@@ -74,6 +85,26 @@ def split_finished(execution):
         notify(execution.user, Notification.SPLIT_PROBLEM, f"Salary split {execution.get_status_display().lower()}",
                f"{format_naira(paid)} of your salary went to your rules. Not paid: {names}. "
                "Money that was not sent stays in your salary account.", link)
+
+
+def disbursement_receipt(item):
+    """A receipt for each successful disbursement (PRD FR-24): to a wallet at once, to a beneficiary once the bank confirms."""
+    notify(item.execution.user, Notification.DISBURSEMENT_RECEIPT, f"Receipt: {format_naira(item.amount_kobo)} to {item.destination_name}",
+           f"{format_naira(item.amount_kobo)} was sent to {item.destination_name}. Reference {item.reference}.",
+           f"/transactions/{item.reference}/", key=f"receipt:{item.reference}")
+
+
+def verification_result(verification):
+    """The identity verification result (PRD FR-24). Only the masked ID is mentioned, never the full number."""
+    user = verification.user
+    if verification.status == "approved":
+        notify(user, Notification.VERIFICATION_RESULT, "Identity verified",
+               "Your identity is verified. Your salary account is being set up and its number will show in PaySplit.",
+               "/payments/salary-account/")
+    elif verification.status in ("rejected", "action_required"):
+        reason = verification.failure_reason or "We could not confirm your identity."
+        notify(user, Notification.VERIFICATION_RESULT, "Identity verification needs attention",
+               f"{reason} Please try the verification again.", "/kyc/identity/")
 
 
 def payout_failed(item):

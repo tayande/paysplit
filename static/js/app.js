@@ -44,3 +44,14 @@
 document.querySelectorAll("[data-auto-submit]").forEach((select) => {
   select.addEventListener("change", () => select.form.submit());
 });
+
+// Copy buttons marked data-copy-text (e.g. the account ID and number on Profile & Settings)
+document.querySelectorAll("[data-copy-text]").forEach((button) => {
+  button.addEventListener("click", () => {
+    if (!navigator.clipboard) return;
+    navigator.clipboard.writeText(button.dataset.copyText).then(() => {
+      const note = document.querySelector("[data-copy-note]");
+      if (note) note.textContent = "Copied: " + button.dataset.copyText;
+    });
+  });
+});

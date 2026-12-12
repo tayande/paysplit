@@ -18,8 +18,9 @@ class EventTests(SplitTestCase):
         with self.captureOnCommitCallbacks(execute=True):
             self.receive_salary()
         kinds = list(Notification.objects.order_by("id").values_list("kind", flat=True))
-        self.assertEqual(kinds, [Notification.SALARY_RECEIVED, Notification.SPLIT_COMPLETED])
-        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(kinds, [Notification.SALARY_RECEIVED, Notification.DISBURSEMENT_RECEIPT,
+                                 Notification.SPLIT_COMPLETED])
+        self.assertEqual(len(mail.outbox), 3)
         self.assertIn("₦100,000.00", mail.outbox[0].body)
         self.assertEqual(mail.outbox[0].to, ["ada@example.com"])
 

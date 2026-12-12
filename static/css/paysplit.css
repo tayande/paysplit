@@ -1836,3 +1836,48 @@ button.btn-action { border: 0; font: inherit; cursor: pointer; }
 .salary-facts { margin: 16px 0; }
 .wallet-card__rule { margin: 8px 0 0; font-size: 13px; color: #464646; }
 .pay-btn { align-items: center; justify-content: center; }
+
+/* ===================== Profile & Settings (FR-24, FR-25) ===================== */
+.profile-layout { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 20px; align-items: start; }
+.profile-side, .profile-main { display: grid; gap: 20px; align-content: start; }
+.profile-card { padding: 24px; border-radius: 20px; background: linear-gradient(180deg, #EAF6FF 0%, #FFFFFF 100%); border: 1px solid #E4E4E4; }
+.profile-card__head { display: flex; align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid #E4E4E4; }
+.profile-card__name { margin: 0; font-size: 22px; font-weight: 500; color: #171918; }
+.profile-card__status { margin: 4px 0 0; font-size: 14px; }
+.profile-card__next { margin-top: 14px; padding: 12px; border-radius: 12px; background: #FFF8EB; font-size: 14px; color: #555653; }
+.profile-card__next p { margin: 0 0 6px; }
+.profile-card__rows { margin: 12px 0 0; }
+.profile-card__rows div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; font-size: 15px; }
+.profile-card__rows dt { color: #727A90; }
+.profile-card__rows dd { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: #171918; }
+.icon-btn--small { width: 28px; height: 28px; }
+.profile-number { font-size: 36px; }
+.profile-wallets { display: grid; gap: 8px; padding: 8px; }
+.profile-wallet { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; color: #171918; text-decoration: none; background: #F7F8FA; }
+.profile-wallet.wallet-card--green { background: linear-gradient(90deg, #E8F8EA, #F7FCF7); }
+.profile-wallet.wallet-card--orange { background: linear-gradient(90deg, #FDEDE6, #FFF8F5); }
+.profile-wallet.wallet-card--purple { background: linear-gradient(90deg, #F0EBFD, #FAF8FF); }
+.profile-wallet__name { display: flex; flex: 1; flex-direction: column; font-size: 15px; }
+.profile-wallet__name small { font-size: 12px; color: #555653; }
+.profile-wallet__balance { font-size: 17px; font-weight: 500; }
+.channel-tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; padding: 4px; border-radius: 12px; background: #F7F8FA; }
+.channel-tabs__item { padding: 8px 12px; border-radius: 10px; font-size: 14px; color: #727A90; }
+.channel-tabs__item.is-active { background: #EAF6FF; color: var(--blue-500); font-weight: 500; }
+.channel-tabs__item small { font-size: 11px; }
+.switch-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid #F0F0F0; font-size: 15px; color: #171918; cursor: pointer; }
+.switch { position: relative; display: inline-flex; flex: none; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.switch__track { width: 42px; height: 24px; border-radius: 999px; background: #E4E7EC; transition: background .15s; position: relative; }
+.switch__track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s; }
+.switch input:checked + .switch__track { background: var(--blue-500); }
+.switch input:checked + .switch__track::after { transform: translateX(18px); }
+.switch input:focus-visible + .switch__track { box-shadow: 0 0 0 3px var(--blue-100); }
+.mandatory-title { margin: 16px 0 6px; font-size: 14px; font-weight: 600; color: #171918; }
+.mandatory-list { margin: 0; padding-left: 18px; font-size: 14px; color: #555653; }
+.security-block { padding: 16px 0; border-top: 1px solid #F0F0F0; }
+.security-block__title { margin: 0; font-size: 16px; font-weight: 500; color: #171918; }
+.security-block--danger .settings-section__text { margin: 6px 0 12px; }
+.btn-action--outline { background: var(--white) !important; color: var(--blue-500) !important; border: 1px solid var(--blue-500) !important; }
+.btn-danger { height: 44px; margin-top: 12px; padding: 0 20px; border: 1px solid #F3C5BE; border-radius: 12px; background: #FEF3F2; color: #B42318; font: inherit; font-weight: 500; cursor: pointer; }
+@media (max-width: 1100px) { .profile-layout { grid-template-columns: minmax(0, 1fr); } }
+.profile-wallet .wallet-card__tile { background: var(--tile, #0F9523); }

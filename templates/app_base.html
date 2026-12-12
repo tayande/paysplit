@@ -60,7 +60,7 @@
         <form class="profile-pop__actions" method="post" action="{% url 'accounts:logout' %}">
           {% csrf_token %}
           <button class="sheet__btn sheet__btn--secondary" type="submit" data-signout-open>Log Out</button>
-          <a class="sheet__btn sheet__btn--primary" href="{% url 'payments:salary_account' %}">View Profile</a>
+          <a class="sheet__btn sheet__btn--primary" href="{% url 'profiles:profile' %}">View Profile</a>
         </form>
       </div>
       {% endwith %}

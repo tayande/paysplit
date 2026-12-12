@@ -334,6 +334,7 @@ def settings_view(request):
         },
     )
     password_form = PasswordChangeForm(staff_user, request.POST if request.POST.get("form") == "password" else None)
+    password_form.fields["old_password"].widget.attrs.pop("autofocus", None)  # don't jump down the page on load
 
     if request.method == "POST" and request.POST.get("form") == "profile" and profile_form.is_valid():
         data = profile_form.cleaned_data

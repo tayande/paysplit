@@ -55,6 +55,8 @@ def pay_block_reason(user, account):
     Why this user cannot be paid from the admin area, or "" if they can (PRD FR-30, FR-32):
     only verified users with a successfully provisioned salary account are eligible.
     """
+    if user.closed_at:
+        return "Account closed"
     if not user.is_kyc_approved:
         return "Not verified"
     if account is None:
