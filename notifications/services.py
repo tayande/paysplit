@@ -107,6 +107,20 @@ def verification_result(verification):
                f"{reason} Please try the verification again.", "/kyc/identity/")
 
 
+# ---------- Welcome (scope §6 transactional email: welcome/verify) ----------
+
+def welcome(user):
+    """Sent once, when the email address is verified: what PaySplit does and the next steps."""
+    notify(
+        user, Notification.WELCOME, "Welcome to PaySplit",
+        "Your email is verified and your account is ready. Next steps: 1. complete your profile; "
+        "2. verify your identity with your BVN or NIN and a selfie, which opens your dedicated salary account; "
+        "3. create wallets and add the people you pay; 4. set your split rules. From then on, each salary "
+        "that arrives is split automatically.",
+        "/dashboard/", key="welcome",  # the key makes sure it is only ever sent once
+    )
+
+
 # ---------- Security alerts (scope §6: new-login/security alerts; always sent) ----------
 
 def describe_device(user_agent):

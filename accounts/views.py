@@ -62,6 +62,7 @@ def verify_email_view(request):
             if ok:
                 request.session.pop(PENDING_KEY, None)
                 login(request, user)
+                notifications.welcome(user)  # welcome email (scope §6), sent once
                 return redirect("accounts:welcome")
     return render(request, "accounts/verify_email.html", {"email": user.email, "error": error})
 

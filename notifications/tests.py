@@ -171,3 +171,22 @@ class SecurityAlertTests(TestCase):
         self.assertEqual(describe_device("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Safari/604.1"), "Safari on iPhone")
         self.assertEqual(describe_device("Mozilla/5.0 (Linux; Android 14) Chrome/131.0 Mobile Safari/537.36"), "Chrome on Android")
         self.assertEqual(describe_device(""), "a browser")
+
+
+class WelcomeEmailTests(TestCase):
+    def test_welcome_is_sent_once_when_the_email_is_verified(self):
+        from accounts import services as account_services
+        from accounts.models import User
+
+        user = User.objects.create_user(email="new@example.com", password="Str0ng-pass-2026", first_name="Ngozi", last_name="Eze")
+        with mock.patch.object(account_services, "verify_code", return_value=(True, "")):
+            session = self.client.session
+            session["pending_verification_user_id"] = user.pk
+            session.save()
+            with self.captureOnCommitCallbacks(execute=True):
+                self.client.post("/accounts/verify-email/", {"digit": list("123456")})
+        welcome = Notification.objects.get(user=user, kind=Notification.WELCOME)
+        self.assertIn("verify your identity", welcome.body)
+        self.assertEqual([m.subject for m in mail.outbox], ["PaySplit: Welcome to PaySplit"])
+        services.welcome(user)  # a second call (e.g. verifying again) sends nothing new
+        self.assertEqual(Notification.objects.filter(user=user, kind=Notification.WELCOME).count(), 1)

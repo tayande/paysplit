@@ -15,6 +15,7 @@ class Notification(models.Model):
     VERIFICATION_RESULT = "verification_result"
     DISBURSEMENT_RECEIPT = "disbursement_receipt"
     SECURITY_ALERT = "security_alert"
+    WELCOME = "welcome"
     KIND_CHOICES = [
         (SALARY_RECEIVED, "Salary received"),
         (SPLIT_COMPLETED, "Split completed"),
@@ -25,6 +26,7 @@ class Notification(models.Model):
         (VERIFICATION_RESULT, "Verification result"),
         (DISBURSEMENT_RECEIPT, "Disbursement receipt"),
         (SECURITY_ALERT, "Security alert"),
+        (WELCOME, "Welcome"),
     ]
 
     # Emails the user may switch off in Settings (PRD FR-24), by kind -> the User field that holds the choice.
