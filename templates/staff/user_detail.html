@@ -91,6 +91,7 @@
                     <div class="wallet-card__goal-row"><span>No target set</span></div>
                   {% endif %}
                 </div>
+                <p class="wallet-card__rule">{% if card.rule %}Split rule: {{ card.rule.name }} · {{ card.rule.get_amount_type_display }} {{ card.rule.method_display }} · priority {{ card.rule.priority }} · {{ card.rule.get_status_display }}{% else %}No split rule{% endif %}</p>
                 <div class="wallet-card__foot wallet-card__foot--center"><p class="wallet-card__date">Created:&nbsp; {{ wallet.created_at|date:"M j Y" }}</p></div>
               </article>
               {% endwith %}
@@ -129,6 +130,7 @@
           {% if page.paginator.num_pages > 1 %}{% include "destinations/pagination_links.html" %}{% endif %}
         </div>
       </section>
+      {% if tab == "split" %}{% include "staff/split_history.html" %}{% endif %}
     {% endif %}
   </section>
 </div>

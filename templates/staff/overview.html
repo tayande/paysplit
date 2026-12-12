@@ -26,14 +26,14 @@
       <span class="metric-card__foot"><span>{{ numbers.rate }}% verification rate</span></span>
     </a>
     <a class="metric-card" href="{% url 'staff:users' %}?kyc=unverified">
-      <span class="metric-card__head">Pending Verification {% include "partials/icons/chevron-right.html" with size=20 %}</span>
-      <span class="metric-card__value">{{ numbers.pending|intcomma }}</span>
-      <span class="metric-card__foot"><span>Pending compliance ID review</span></span>
+      <span class="metric-card__head">Unverified Users {% include "partials/icons/chevron-right.html" with size=20 %}</span>
+      <span class="metric-card__value">{{ numbers.unverified|intcomma }}</span>
+      <span class="metric-card__foot"><span>{{ numbers.pending }} pending compliance ID review</span></span>
     </a>
-    <a class="metric-card" href="#payments-title">
+    <a class="metric-card" href="{% url 'staff:salaries' %}">
       <span class="metric-card__head">Total Salary Paid {% include "partials/icons/chevron-right.html" with size=20 %}</span>
       <span class="metric-card__value">{{ numbers.salary_paid|naira }}</span>
-      <span class="metric-card__foot"><span>disbursed to {{ numbers.paid_people }} employee{{ numbers.paid_people|pluralize }}</span></span>
+      <span class="metric-card__foot"><span>disbursed to {{ numbers.paid_people }} employee{{ numbers.paid_people|pluralize }}{% if numbers.sandbox_paid %}, incl. {{ numbers.sandbox_paid|naira }} sandbox tests{% endif %}</span></span>
     </a>
   </section>
 
@@ -105,9 +105,9 @@
               <tr>
                 <td><span class="person"><strong>{{ member.get_full_name }}</strong><small>{{ member.email }}</small></span></td>
                 <td>{{ credit.ledger_transaction.reference }}</td>
-                <td>{% if credit.is_simulated %}<span class="badge badge--info">Simulated</span>{% else %}<span class="badge badge--success">Completed</span>{% endif %}</td>
+                <td>{% if credit.is_simulated %}<span class="badge badge--info">Sandbox test</span>{% else %}<span class="badge badge--success">Completed</span>{% endif %}</td>
                 <td class="amount amount--out">{{ credit.amount_kobo|naira }}</td>
-                <td class="data-table__right">{% if credit.paid_by_id %}<a class="row-chevron" href="{% url 'staff:run_detail' credit.pk %}" aria-label="Open this salary run">{% else %}<a class="row-chevron" href="{% url 'staff:user_detail' member.pk %}" aria-label="View {{ member.get_full_name }}">{% endif %}{% include "partials/icons/chevron-right.html" with size=18 %}</a></td>
+                <td class="data-table__right"><a class="row-chevron" href="{% url 'staff:salary_detail' credit.pk %}" aria-label="Open this salary">{% include "partials/icons/chevron-right.html" with size=18 %}</a></td>
               </tr>
               {% endwith %}
             {% empty %}
@@ -118,7 +118,7 @@
       </div>
       <div class="table-card__foot">
         <p class="table-card__count">Showing {{ payments|length }} of {{ payment_total|intcomma }} payment{{ payment_total|pluralize }}</p>
-        <a class="table-link" href="{% url 'staff:runs' %}">View Full Ledger {% include "partials/icons/chevron-right.html" with size=16 %}</a>
+        <a class="table-link" href="{% url 'staff:salaries' %}">View Full Ledger {% include "partials/icons/chevron-right.html" with size=16 %}</a>
       </div>
     </section>
   </section>

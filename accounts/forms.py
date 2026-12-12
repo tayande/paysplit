@@ -1,5 +1,6 @@
 import phonenumbers
 from django import forms
+from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
@@ -141,3 +142,10 @@ class ProfileBasicsForm(forms.Form):
         # Stored in one standard format, e.g. +2348034567890
         cleaned["phone_number"] = phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164)
         return cleaned
+
+
+class CustomerPasswordResetForm(PasswordResetForm):
+    """Forgot password for customers. Staff accounts reset theirs on the staff side (PRD FR-29)."""
+
+    def get_users(self, email):
+        return (user for user in super().get_users(email) if not user.is_staff)

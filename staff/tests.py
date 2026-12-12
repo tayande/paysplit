@@ -90,6 +90,7 @@ class OverviewTests(StaffTestCase):
         self.assertEqual(numbers["total"], 2)  # the staff account is not counted
         self.assertEqual(numbers["verified"], 1)
         self.assertEqual(numbers["pending"], 1)
+        self.assertEqual(numbers["unverified"], 1)
         self.assertEqual(numbers["rate"], 50)
 
     def test_overview_page_shows_recent_users(self):
@@ -110,7 +111,7 @@ class PaySalaryTests(StaffTestCase):
         response = self.client.post(reverse("staff:pay_salary", args=[self.customer.pk]), {"amount": "250,000"})
 
         credit = SalaryCredit.objects.get(salary_account__user=self.customer)
-        self.assertRedirects(response, reverse("staff:run_detail", args=[credit.pk]))  # straight to the breakdown
+        self.assertRedirects(response, reverse("staff:salary_detail", args=[credit.pk]))  # straight to the breakdown
         self.assertTrue(credit.is_simulated)
         self.assertEqual(credit.paid_by, self.staff)
         self.assertEqual(credit.amount_kobo, 250_000_00)
@@ -227,24 +228,40 @@ class SalaryRunTests(StaffTestCase):
         self.credit = SalaryCredit.objects.get()
 
     def test_breakdown_shows_requested_allocated_skipped_and_remaining(self):
-        breakdown = services.run_breakdown(self.credit)
+        breakdown = services.salary_breakdown(self.credit)
         self.assertEqual([r["requested"] for r in breakdown["rows"]], [20_000_00, 900_000_00])
         self.assertEqual([r["allocated"] for r in breakdown["rows"]], [20_000_00, 0])  # the second was skipped
         self.assertEqual(breakdown["remaining"], 80_000_00)
-        response = self.client.get(reverse("staff:run_detail", args=[self.credit.pk]))
+        response = self.client.get(reverse("staff:salary_detail", args=[self.credit.pk]))
         self.assertContains(response, "Skipped")
         self.assertContains(response, "Grace Admin")  # which administrator paid it
 
     def test_runs_list_and_filters(self):
-        response = self.client.get(reverse("staff:runs"))
+        response = self.client.get(reverse("staff:salaries"))
         self.assertContains(response, self.credit.ledger_transaction.reference)
-        response = self.client.get(reverse("staff:runs"), {"status": "failed"})
+        response = self.client.get(reverse("staff:salaries"), {"status": "failed"})
+        self.assertNotContains(response, self.credit.ledger_transaction.reference)
+        response = self.client.get(reverse("staff:salaries"), {"source": "employer"})
+        self.assertNotContains(response, self.credit.ledger_transaction.reference)
+        response = self.client.get(reverse("staff:salaries"), {"source": "admin", "from": "2000-01-01", "to": "2000-01-02"})
         self.assertNotContains(response, self.credit.ledger_transaction.reference)
 
-    def test_employer_salaries_are_not_admin_runs(self):
+    def test_admin_source_lists_only_admin_runs(self):
         from payments.services import simulate_salary_credit
         simulate_salary_credit(self.customer.salary_account, 1000_00)  # e.g. the simulate_salary command
-        self.assertEqual(services.admin_runs().count(), 1)
+        self.assertEqual(services.salary_transactions(source="admin").count(), 1)
+        self.assertEqual(services.salary_transactions().count(), 2)  # all salaries on the platform
+
+    def test_detail_shows_provider_reference_and_amounts(self):
+        response = self.client.get(reverse("staff:salary_detail", args=[self.credit.pk]))
+        self.assertContains(response, self.credit.provider_credit_id)
+        self.assertContains(response, "Amount submitted")
+        self.assertContains(response, "Amount confirmed")
+
+    def test_user_split_tab_shows_rules_and_history(self):
+        response = self.client.get(reverse("staff:user_detail", args=[self.customer.pk]), {"tab": "split"})
+        self.assertContains(response, "Split History")
+        self.assertContains(response, reverse("staff:salary_detail", args=[self.credit.pk]))
 
 
 class AuditLogPageTests(StaffTestCase):
@@ -262,3 +279,62 @@ class AuditLogPageTests(StaffTestCase):
     def test_customers_cannot_open_it(self):
         self.client.force_login(self.customer)
         self.assertEqual(self.client.get(reverse("staff:audit_log")).status_code, 404)
+
+
+class SeparationTests(StaffTestCase):
+    def test_staff_are_sent_to_the_staff_area_from_customer_pages(self):
+        self.sign_in_staff()
+        for path in ("/dashboard/", "/split-rules/", "/"):
+            self.assertRedirects(self.client.get(path), reverse("staff:overview"), fetch_redirect_response=False)
+        self.assertEqual(self.client.get(reverse("staff:users")).status_code, 200)
+
+    def test_customer_login_refuses_staff_accounts(self):
+        response = self.client.post(reverse("accounts:login"), {"email": "admin@paysplit.test", "password": PASSWORD})
+        self.assertContains(response, "This is a staff account")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_staff_reset_emails_only_staff_and_customer_reset_only_customers(self):
+        from django.core import mail
+        self.client.post(reverse("staff:password_reset"), {"email": "ada@example.com"})
+        self.client.post(reverse("accounts:password_reset"), {"email": "admin@paysplit.test"})
+        self.assertEqual(len(mail.outbox), 0)
+        self.client.post(reverse("staff:password_reset"), {"email": "admin@paysplit.test"})
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("/staff/reset/", mail.outbox[0].body)  # the link leads back to the staff pages
+
+
+@override_settings(PAYMENTS_SANDBOX=True)
+class EligibilityTests(StaffTestCase):
+    def test_ineligible_users_show_the_reason_and_cannot_be_paid(self):
+        bola = make_customer("bola@example.com", approved=False, with_account=False)
+        self.sign_in_staff()
+        response = self.client.get(reverse("staff:users"))
+        self.assertContains(response, "Not verified")
+        response = self.client.get(reverse("staff:pay_salary", args=[bola.pk]))
+        self.assertContains(response, "cannot be paid yet")
+        self.client.post(reverse("staff:pay_salary", args=[bola.pk]), {"amount": "1000"})
+        self.assertFalse(SalaryCredit.objects.exists())
+
+    def test_a_user_paid_this_month_can_still_be_paid(self):
+        self.sign_in_staff()
+        self.client.post(reverse("staff:pay_salary", args=[self.customer.pk]), {"amount": "1000"})
+        response = self.client.get(reverse("staff:users"))
+        self.assertContains(response, reverse("staff:pay_salary", args=[self.customer.pk]))
+        self.client.post(reverse("staff:pay_salary", args=[self.customer.pk]), {"amount": "2000"})
+        self.assertEqual(SalaryCredit.objects.count(), 2)
+
+    def test_pop_up_lists_active_rules_before_paying(self):
+        savings = create_wallet(self.customer, "Savings", "savings", "green")
+        SplitRule.objects.create(user=self.customer, name="Save", wallet=savings, amount_type=SplitRule.PERCENTAGE,
+                                 percent=Decimal("10"), priority=1, status=SplitRule.ACTIVE)
+        self.sign_in_staff()
+        response = self.client.get(reverse("staff:pay_salary", args=[self.customer.pk]))
+        self.assertContains(response, "Active split rules")
+        self.assertContains(response, "Savings")
+        self.assertContains(response, "10%")
+
+    def test_overview_shows_sandbox_total_separately(self):
+        self.sign_in_staff()
+        self.client.post(reverse("staff:pay_salary", args=[self.customer.pk]), {"amount": "1000"})
+        self.assertEqual(services.overview_numbers()["sandbox_paid"], 1000_00)
+        self.assertContains(self.client.get(reverse("staff:overview")), "sandbox tests")

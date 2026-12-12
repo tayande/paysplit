@@ -1,21 +1,24 @@
 {% load money %}
+{% comment %}Split tab (PRD FR-31): each rule with method, value, priority and status, then the user's split history.{% endcomment %}
 <table class="data-table">
   <thead>
-    <tr><th scope="col">Rule Name</th><th scope="col">Destination</th><th scope="col">Method</th><th scope="col">Date Created</th><th scope="col">Allocated This Month</th></tr>
+    <tr><th scope="col">Priority</th><th scope="col">Rule Name</th><th scope="col">Destination</th><th scope="col">Method</th><th scope="col">Status</th><th scope="col">Date Created</th><th scope="col">Allocated This Month</th></tr>
   </thead>
   <tbody>
     {% for row in rows %}
       {% with rule=row.rule %}
       <tr>
-        <td>{{ rule.name }}{% if rule.status != "active" %} <span class="chip chip--{{ rule.status }}">{{ rule.get_status_display }}</span>{% endif %}</td>
+        <td>{{ rule.priority }}</td>
+        <td>{{ rule.name }}</td>
         <td>{% if rule.wallet %}{{ rule.wallet.name }} (wallet){% else %}{{ rule.beneficiary.name }} ({{ rule.beneficiary.bank_name }}){% endif %}</td>
-        <td>{{ rule.method_display }}</td>
+        <td>{{ rule.get_amount_type_display }}: {{ rule.method_display }}</td>
+        <td><span class="chip{% if rule.status != 'active' %} chip--{{ rule.status }}{% endif %}">{{ rule.get_status_display }}</span></td>
         <td>{{ rule.created_at|date:"M j, Y" }} | {{ rule.created_at|date:"g:iA" }}</td>
         <td class="amount">{{ row.this_month|naira }}</td>
       </tr>
       {% endwith %}
     {% empty %}
-      <tr><td class="data-table__empty" colspan="5">No split rules{% if search or filter != "all" %} match{% else %} yet{% endif %}.</td></tr>
+      <tr><td class="data-table__empty" colspan="7">No split rules{% if search or filter != "all" %} match{% else %} yet{% endif %}.</td></tr>
     {% endfor %}
   </tbody>
 </table>

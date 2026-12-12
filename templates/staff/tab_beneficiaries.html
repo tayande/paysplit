@@ -10,7 +10,7 @@
         <td>{{ beneficiary.masked_account_number }}</td>
         <td><span class="chip">{{ beneficiary.get_category_display }}</span></td>
         {% with rule=beneficiary.split_rules.all|first %}
-          <td>{% if rule %}{{ rule.method_display }} <span class="data-table__muted">({{ rule.get_status_display }})</span>{% else %}<span class="data-table__muted">No rule</span>{% endif %}</td>
+          <td>{% if rule %}<span class="person"><span>{{ rule.name }}: {{ rule.get_amount_type_display }} {{ rule.method_display }}</span><small>Priority {{ rule.priority }} · {{ rule.get_status_display }}</small></span>{% else %}<span class="data-table__muted">No rule</span>{% endif %}</td>
         {% endwith %}
       </tr>
     {% empty %}

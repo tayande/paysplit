@@ -1825,3 +1825,14 @@ button.btn-action { border: 0; font: inherit; cursor: pointer; }
 .select--compact .select__arrow { right: 10px; }
 .audit-details { min-width: 260px; white-space: normal; }
 .alloc-card__label a { color: var(--blue-500); text-decoration: none; }
+.pay-btn--off { background: #E4E7EC !important; color: #98A2B3 !important; cursor: not-allowed; }
+.pay-reason { font-size: 12px; color: #727A90; white-space: nowrap; }
+.pay-rules__title { margin: 4px 0 8px; font-size: 14px; font-weight: 600; color: #171918; }
+.pay-rules { width: 100%; margin-bottom: 16px; border-collapse: collapse; font-size: 13px; }
+.pay-rules th { padding: 6px 8px; text-align: left; font-weight: 500; color: #727A90; background: #F7F8FA; }
+.pay-rules td { padding: 8px; border-top: 1px solid #F0F0F0; }
+.date-filter { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: #555653; }
+.date-filter input { height: 39px; padding: 0 10px; border: 1px solid #E4E4E4; border-radius: 12px; font: inherit; font-size: 14px; }
+.salary-facts { margin: 16px 0; }
+.wallet-card__rule { margin: 8px 0 0; font-size: 13px; color: #464646; }
+.pay-btn { align-items: center; justify-content: center; }

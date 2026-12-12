@@ -30,9 +30,9 @@
       <span class="metric-card__foot"><span>{{ numbers.rate }}% verification rate</span></span>
     </a>
     <a class="metric-card" href="?kyc=unverified">
-      <span class="metric-card__head">Pending Verification {% include "partials/icons/chevron-right.html" with size=20 %}</span>
-      <span class="metric-card__value">{{ numbers.pending|intcomma }}</span>
-      <span class="metric-card__foot"><span>Pending compliance ID review</span></span>
+      <span class="metric-card__head">Unverified Users {% include "partials/icons/chevron-right.html" with size=20 %}</span>
+      <span class="metric-card__value">{{ numbers.unverified|intcomma }}</span>
+      <span class="metric-card__foot"><span>{{ numbers.pending }} pending compliance ID review</span></span>
     </a>
   </section>
 
@@ -82,7 +82,8 @@
                 <td class="amount">{% if member.expected_salary_kobo %}{{ member.expected_salary_kobo|naira }}{% else %}-{% endif %}</td>
                 <td class="data-table__right">
                   <span class="row-actions">
-                    {% if row.paid %}<span class="paid-label">Paid</span>{% elif row.can_pay %}<a class="pay-btn" href="{% url 'staff:pay_salary' member.pk %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">Pay salary</a>{% endif %}
+                    {% if row.paid %}<span class="paid-label" title="Paid this month">Paid</span>{% endif %}
+                    {% if row.can_pay %}<a class="pay-btn" href="{% url 'staff:pay_salary' member.pk %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">Pay salary</a>{% else %}<span class="pay-btn pay-btn--off" aria-disabled="true" title="Cannot be paid: {{ row.block_reason }}">Pay salary</span><span class="pay-reason">{{ row.block_reason }}</span>{% endif %}
                     <a href="{% url 'staff:user_detail' member.pk %}" aria-label="View {{ member.get_full_name }}" title="View">{% include "partials/icons/eye-open.html" with size=20 %}</a>
                   </span>
                 </td>

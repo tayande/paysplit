@@ -1,3 +1,5 @@
+import datetime
+
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.forms import PasswordChangeForm
@@ -17,7 +19,7 @@ from destinations.services import wallet_balance
 from kyc.models import KycVerification
 from ledger.models import LedgerEntry
 from payments.models import SalaryAccount, SalaryCredit
-from splits.models import SplitRule
+from splits.models import SplitExecution, SplitRule
 from splits.services import allocated_this_month
 from transactions import services as transaction_services
 
@@ -143,12 +145,14 @@ def pay_salary_view(request, pk):
             messages.error(request, message)
             return redirect("staff:users")
         messages.success(request, message)
-        return redirect("staff:run_detail", pk=credit.pk)  # straight to the split breakdown
+        return redirect("staff:salary_detail", pk=credit.pk)  # straight to the split breakdown
     context = _users_context(request)
     context.update({
         "pay_user": user,
         "pay_form": form,
         "pay_account": SalaryAccount.objects.filter(user=user).first(),
+        "pay_block": services.pay_block_reason(user, SalaryAccount.objects.filter(user=user).first()),
+        "pay_rules": services.active_rules(user),
         "already_paid": services.paid_this_month(user),
     })
     return render(request, "staff/users.html", context)
@@ -198,8 +202,11 @@ def _tab_context(request, user, tab, search, chosen):
             rules = rules.filter(status=chosen)
         if search:
             rules = rules.filter(name__icontains=search)
-        page, page_range = _paged(request, rules)
+        page, page_range = _paged(request, rules.order_by("priority", "created_at"))
+        # Split history (PRD FR-30, FR-31): each salary split for this user, newest first
+        executions = SplitExecution.objects.filter(user=user).select_related("salary_credit")[:20]
         return {"rows": [{"rule": r, "this_month": allocated_this_month(r)} for r in page.object_list],
+                "executions": executions,
                 "page": page, "page_range": page_range,
                 "filters": [("all", "All"), ("active", "Active"), ("paused", "Paused")]}
 
@@ -217,7 +224,7 @@ def _tab_context(request, user, tab, search, chosen):
         for wallet in wallets:
             balance = wallet_balance(wallet)
             percent = min(100, balance * 100 // wallet.target_kobo) if wallet.target_kobo else None
-            cards.append({"wallet": wallet, "balance": balance, "percent": percent})
+            cards.append({"wallet": wallet, "balance": balance, "percent": percent, "rule": services.rule_for(wallet)})
         return {"wallet_cards": cards, "rows": page.object_list, "page": page, "page_range": page_range,
                 "filters": [("all", "All"), ("in", "Money in"), ("out", "Money out")]}
 
@@ -238,42 +245,47 @@ def _tab_context(request, user, tab, search, chosen):
     }
 
 
-# ---------- Salary runs (admin pay-ins) ----------
+# ---------- Salary transactions (all salaries, including admin pay-ins) ----------
 
-RUN_FILTERS = [("all", "All"), ("successful", "Successful"), ("partially_completed", "Partial"),
-               ("pending", "Pending"), ("failed", "Failed"), ("not_split", "Not split")]
+def _date(text):
+    """A yyyy-mm-dd date from the filter, or None if empty or not a date."""
+    try:
+        return datetime.date.fromisoformat(text) if text else None
+    except ValueError:
+        return None
 
 
 @staff_required
-def runs_view(request):
+def salary_list_view(request):
     """
-    Salary runs (PRD 10.6): every salary paid from the admin area, with the user, amount, administrator,
-    time, reference and result. Search by user; filter by result. Each row opens its breakdown.
+    Salary transactions (PRD FR-31, 10.6): every salary on the platform, searchable by user and filtered by
+    date, split status and source. The "Admin test pay-ins" source is the history of admin-initiated runs.
     """
-    runs = services.admin_runs()
     search = request.GET.get("q", "").strip()
-    if search:
-        runs = runs.filter(salary_account__user__in=services.search_users(services.customers(), search))
+    date_from, date_to = _date(request.GET.get("from", "")), _date(request.GET.get("to", ""))
     status = request.GET.get("status", "all")
-    if status == "not_split":
-        runs = runs.filter(split_execution__isnull=True)
-    elif status in dict(RUN_FILTERS) and status != "all":
-        runs = runs.filter(split_execution__status=status)
-    else:
-        status = "all"
-    page, page_range = _paged(request, runs)
-    return render(request, "staff/runs.html", {
-        "page": page, "page_range": page_range, "search": search, "status": status, "filters": RUN_FILTERS,
+    status = status if status in dict(services.SALARY_STATUSES) else "all"
+    source = request.GET.get("source", "all")
+    source = source if source in dict(services.SALARY_SOURCES) else "all"
+    credits = services.salary_transactions(search, date_from, date_to, status, source)
+    page, page_range = _paged(request, credits)
+    return render(request, "staff/salaries.html", {
+        "page": page, "page_range": page_range, "search": search, "status": status, "source": source,
+        "date_from": date_from, "date_to": date_to,
+        "statuses": services.SALARY_STATUSES, "sources": services.SALARY_SOURCES,
     })
 
 
 @staff_required
-def run_detail_view(request, pk):
-    """One admin run: the amount paid, and each rule's destination, requested and allocated amount and result."""
-    credit = get_object_or_404(services.admin_runs(), pk=pk)
+def salary_detail_view(request, pk):
+    """
+    One salary (PRD FR-31, FR-32): amounts submitted and confirmed, provider reference, who paid it
+    (for an admin pay-in), and the split breakdown.
+    """
+    credit = get_object_or_404(services.salary_transactions(), pk=pk)
     context = {"credit": credit, "member": credit.salary_account.user}
-    context.update(services.run_breakdown(credit))
-    return render(request, "staff/run_detail.html", context)
+    context.update(services.salary_breakdown(credit))
+    return render(request, "staff/salary_detail.html", context)
 
 
 # ---------- Audit log ----------

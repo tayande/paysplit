@@ -1,0 +1,93 @@
+{% extends "staff/staff_base.html" %}
+{% load money humanize %}
+{% comment %}
+  Salary transactions (PRD FR-31, 10.6): every salary on the platform, searchable by employee and filtered by
+  date, split status and source. "Admin test pay-ins" is the history of admin-initiated runs. Not drawn in
+  Figma; it uses the same table style as the other staff pages.
+{% endcomment %}
+
+{% block title %}Salary transactions{% endblock %}
+{% block nav_salaries %}is-active{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page__head">
+    <h1 class="page__title">Salary Transactions</h1>
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="{% url 'staff:overview' %}">Dashboard</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+      <span aria-current="page">Salary Transactions</span>
+    </nav>
+  </div>
+
+  {% include "partials/messages.html" %}
+
+  <section class="panel">
+    <section class="table-card table-card--first" aria-labelledby="salaries-title">
+      <form class="table-card__tools salary-filters" method="get">
+        <h2 class="table-card__title" id="salaries-title">All salaries</h2>
+        <div class="table-card__filters">
+          <label class="search-box">
+            <span class="visually-hidden">Search by employee</span>
+            {% include "partials/icons/search.html" with size=20 %}
+            <input type="search" name="q" value="{{ search }}" placeholder="Search">
+          </label>
+          <label class="date-filter">From <input type="date" name="from" value="{{ date_from|date:'Y-m-d' }}"></label>
+          <label class="date-filter">To <input type="date" name="to" value="{{ date_to|date:'Y-m-d' }}"></label>
+          <div class="select select--compact">
+            <label class="visually-hidden" for="salary-source">Source</label>
+            <select name="source" id="salary-source" data-auto-submit>
+              {% for value, label in sources %}<option value="{{ value }}" {% if source == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            <span class="select__arrow">{% include "partials/icons/arrow-down.html" with size=20 %}</span>
+          </div>
+          <div class="select select--compact">
+            <label class="visually-hidden" for="salary-status">Split status</label>
+            <select name="status" id="salary-status" data-auto-submit>
+              {% for value, label in statuses %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{% if value == "all" %}All statuses{% else %}{{ label }}{% endif %}</option>{% endfor %}
+            </select>
+            <span class="select__arrow">{% include "partials/icons/arrow-down.html" with size=20 %}</span>
+          </div>
+          <button class="btn-action" type="submit">Apply</button>
+        </div>
+      </form>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Employee</th>
+              <th scope="col">Reference</th>
+              <th scope="col">Source</th>
+              <th scope="col">Date</th>
+              <th scope="col">Split status</th>
+              <th scope="col">Amount</th>
+              <th scope="col" class="data-table__right">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for credit in page.object_list %}
+              {% with member=credit.salary_account.user execution=credit.split_execution %}
+              <tr>
+                <td><span class="person"><strong>{{ member.get_full_name }}</strong><small>{{ member.email }}</small></span></td>
+                <td>{{ credit.ledger_transaction.reference }}</td>
+                <td>{% if credit.paid_by_id %}<span class="person"><span>Admin test pay-in</span><small>by {{ credit.paid_by.get_full_name }}</small></span>{% elif credit.is_simulated %}Sandbox test{% else %}{{ credit.sender_name|default:"Employer" }}{% endif %}</td>
+                <td>{{ credit.recorded_at|date:"M j, Y" }} | {{ credit.recorded_at|date:"g:iA" }}</td>
+                <td>{% if execution %}{% include "splits/status_badge.html" with status=execution.status label=execution.get_status_display %}{% else %}<span class="badge badge--muted">Not split</span>{% endif %}</td>
+                <td class="amount amount--in">{{ credit.amount_kobo|naira }}</td>
+                <td class="data-table__right"><a class="row-chevron" href="{% url 'staff:salary_detail' credit.pk %}" aria-label="Open this salary">{% include "partials/icons/chevron-right.html" with size=18 %}</a></td>
+              </tr>
+              {% endwith %}
+            {% empty %}
+              <tr><td class="data-table__empty" colspan="7">{% if search or date_from or date_to or status != "all" %}No salaries match.{% elif source == "admin" %}No admin test runs yet. Use Pay salary on Manage Users.{% else %}No salaries received yet.{% endif %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-card__foot">
+        <p class="table-card__count">Showing {{ page.object_list|length }} of {{ page.paginator.count|intcomma }}</p>
+        {% if page.paginator.num_pages > 1 %}{% include "destinations/pagination_links.html" %}{% endif %}
+      </div>
+    </section>
+  </section>
+</div>
+{% endblock %}

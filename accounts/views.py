@@ -94,6 +94,9 @@ def login_view(request):
                 services.record_login_failure(email)
                 record(AuditLog.LOGIN_FAILED, details=email, request=request)
                 error = "Incorrect email or password."
+            elif user.is_staff:
+                # Staff use the separate admin sign-in (PRD FR-29)
+                error = "This is a staff account. Please sign in on the staff sign-in page."
             else:
                 services.clear_login_failures(email)
                 if not user.is_email_verified:

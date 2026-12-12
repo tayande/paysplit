@@ -35,8 +35,12 @@ def overview_numbers():
         "total": total,
         "verified": verified,
         "rate": verified * 100 // total if total else 0,
-        "pending": users.filter(kyc_status__in=PENDING_KYC).count(),
+        "unverified": total - verified,  # PRD FR-30: number of unverified users
+        "pending": users.filter(kyc_status__in=PENDING_KYC).count(),  # of those, waiting for a review
+        # Confirmed salary receipts; sandbox test payments are shown separately so they are never
+        # mistaken for real salaries (PRD FR-32)
         "salary_paid": credits.aggregate(total=Sum("amount_kobo"))["total"] or 0,
+        "sandbox_paid": credits.filter(is_simulated=True).aggregate(total=Sum("amount_kobo"))["total"] or 0,
         "paid_people": credits.values("salary_account__user").distinct().count(),
     }
 
@@ -46,17 +50,33 @@ def paid_this_month(user):
     return SalaryCredit.objects.filter(salary_account__user=user, recorded_at__date__gte=start).exists()
 
 
+def pay_block_reason(user, account):
+    """
+    Why this user cannot be paid from the admin area, or "" if they can (PRD FR-30, FR-32):
+    only verified users with a successfully provisioned salary account are eligible.
+    """
+    if not user.is_kyc_approved:
+        return "Not verified"
+    if account is None:
+        return "No salary account"
+    if account.status != SalaryAccount.ACTIVE:
+        return "Salary account not open"
+    return ""
+
+
 def user_rows(users):
-    """Manage Users rows: the user plus their salary account, total paid and whether this month is paid."""
+    """Manage Users rows: the user plus their salary account, total paid, eligibility and this month's status."""
     rows = []
     for user in users:
         account = SalaryAccount.objects.filter(user=user).first()
+        reason = pay_block_reason(user, account)
         rows.append({
             "user": user,
             "account": account,
             "total_paid": SalaryCredit.objects.filter(salary_account__user=user).aggregate(t=Sum("amount_kobo"))["t"] or 0,
-            "paid": paid_this_month(user),
-            "can_pay": user.is_kyc_approved and account is not None and account.status == SalaryAccount.ACTIVE,
+            "paid": paid_this_month(user),  # information only; it does not stop another test payment
+            "can_pay": not reason,
+            "block_reason": reason,
             "payday": ordinal(user.payday_day),
             "country": COUNTRY_NAMES.get(user.country, user.country),
         })
@@ -83,10 +103,11 @@ def pay_salary(request, user, amount_kobo):
     Refused with live keys. Every attempt is written to the audit log.
     Returns (salary credit, message); the credit is None when refused.
     """
-    account = SalaryAccount.objects.filter(user=user, status=SalaryAccount.ACTIVE).first()
-    if account is None:
-        record(AuditLog.PAY_SALARY_REFUSED, target_user=user, details="No active salary account", request=request)
-        return None, f"{user.get_full_name()} has no active salary account yet."
+    account = SalaryAccount.objects.filter(user=user).first()
+    reason = pay_block_reason(user, account)
+    if reason:
+        record(AuditLog.PAY_SALARY_REFUSED, target_user=user, details=reason, request=request)
+        return None, f"{user.get_full_name()} cannot be paid: {reason.lower()}."
     try:
         credit = simulate_salary_credit(
             account, amount_kobo, sender_name="PaySplit staff (sandbox)", paid_by=request.user
@@ -99,20 +120,48 @@ def pay_salary(request, user, amount_kobo):
     return credit, f"{format_naira(amount_kobo)} paid to {user.get_full_name()}."
 
 
-def admin_runs():
-    """Salary payments made by staff from the admin area (PRD 10.6: history of admin-initiated runs)."""
-    return (
-        SalaryCredit.objects.filter(paid_by__isnull=False)
-        .select_related("salary_account__user", "paid_by", "ledger_transaction", "split_execution")
-        .order_by("-recorded_at", "-pk")
+def active_rules(user):
+    """The rules a salary would be split by, in the order they run (shown before paying, PRD FR-32)."""
+    return SplitRule.objects.filter(user=user, status=SplitRule.ACTIVE).select_related("wallet", "beneficiary").order_by(
+        "priority", "created_at"
     )
 
 
-def run_breakdown(credit):
+SALARY_STATUSES = [("all", "All"), ("successful", "Successful"), ("partially_completed", "Partial"),
+                   ("pending", "Pending"), ("failed", "Failed"), ("not_split", "Not split")]
+SALARY_SOURCES = [("all", "All sources"), ("admin", "Admin test pay-ins"), ("employer", "Employer payments")]
+
+
+def salary_transactions(search="", date_from=None, date_to=None, status="all", source="all"):
     """
-    One admin run's result: each rule's destination, requested and allocated amount, status or skip
-    reason, and the salary left over (PRD 10.6). A rule is paid in full or not at all, so the allocated
-    amount is the requested amount when it was paid (or is waiting for the bank), and zero otherwise.
+    Every salary received on the platform (PRD FR-31), newest first, filtered by user, date, split status
+    and source. "admin" gives the history of admin-initiated runs (PRD 10.6).
+    """
+    credits = SalaryCredit.objects.select_related(
+        "salary_account__user", "paid_by", "ledger_transaction", "split_execution"
+    ).order_by("-recorded_at", "-pk")
+    if search:
+        credits = credits.filter(salary_account__user__in=search_users(customers(), search))
+    if date_from:
+        credits = credits.filter(recorded_at__date__gte=date_from)
+    if date_to:
+        credits = credits.filter(recorded_at__date__lte=date_to)
+    if status == "not_split":
+        credits = credits.filter(split_execution__isnull=True)
+    elif status != "all":
+        credits = credits.filter(split_execution__status=status)
+    if source == "admin":
+        credits = credits.filter(paid_by__isnull=False)
+    elif source == "employer":
+        credits = credits.filter(paid_by__isnull=True)
+    return credits
+
+
+def salary_breakdown(credit):
+    """
+    One salary's split result: each rule's destination, requested and allocated amount, status or skip
+    reason, and the salary left over (PRD FR-32, 10.6). A rule is paid in full or not at all, so the
+    allocated amount is the requested amount when it was paid (or is waiting for the bank), else zero.
     """
     execution = getattr(credit, "split_execution", None)
     items = list(execution.items.all()) if execution else []
@@ -144,3 +193,8 @@ def ordinal(day):
 
 def beneficiaries_with_rules(user):
     return Beneficiary.objects.filter(user=user, archived_at__isnull=True).prefetch_related("split_rules").order_by("name")
+
+
+def rule_for(destination):
+    """A wallet's or beneficiary's split rule, if it has one (one rule per destination)."""
+    return destination.split_rules.first()
