@@ -121,3 +121,22 @@ class StaffAlertPageTests(SplitTestCase):
     def test_customers_cannot_see_alerts(self):
         self.client.force_login(self.user)
         self.assertEqual(self.client.get(reverse("staff:alerts")).status_code, 404)
+
+
+class StaffBellTests(StaffAlertPageTests):
+    def test_bell_shows_the_open_count_on_every_staff_page(self):
+        for name in ("staff:users", "staff:settings", "staff:audit_log"):
+            response = self.client.get(reverse(name))
+            self.assertEqual(response.context["staff_alert_count"], 1)
+            self.assertContains(response, "Needs attention, 1 open alert")
+
+    def test_bell_has_no_count_when_nothing_is_open(self):
+        services.close_alert(self.alert, "Checked")
+        response = self.client.get(reverse("staff:users"))
+        self.assertEqual(response.context["staff_alert_count"], 0)
+        self.assertNotContains(response, "tool-btn__badge")
+
+    def test_customers_never_get_the_count(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("transactions:list"))
+        self.assertNotIn("staff_alert_count", response.context)
