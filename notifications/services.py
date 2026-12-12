@@ -123,19 +123,27 @@ def _when():
     return timezone.localtime().strftime("%d %b %Y at %I:%M %p").replace(" 0", " ")
 
 
+def _security_page(user):
+    """Where the alert's link goes: the user's own security settings, where they decide what to do.
+    Nothing is changed by opening it."""
+    return "/staff/settings/" if user.is_staff else "/profile/#security"
+
+
 def new_sign_in(request, user):
     """Tell the user every time their account is signed in to, so an intruder is noticed quickly."""
     device = describe_device(request.META.get("HTTP_USER_AGENT"))
     notify(user, Notification.SECURITY_ALERT, "New sign-in to your account",
-           f"Your PaySplit account was signed in to on {_when()} from {device}. If this wasn't you, "
-           "reset your password straight away and contact support.", "/accounts/password-reset/")
+           f"Your PaySplit account was signed in to on {_when()} from {device}. If this was you, there is "
+           "nothing to do. If it wasn't, change your password in your security settings (or use "
+           "\"Forgot password\" on the sign-in page) and contact support.", _security_page(user))
 
 
 def password_changed(user):
     """Tell the user their password changed (Settings or reset), in case someone else changed it."""
     notify(user, Notification.SECURITY_ALERT, "Your password was changed",
-           f"The password for your PaySplit account was changed on {_when()}. If this wasn't you, "
-           "reset your password straight away and contact support.", "/accounts/password-reset/")
+           f"The password for your PaySplit account was changed on {_when()}. If this was you, there is "
+           "nothing to do. If it wasn't, use \"Forgot password\" on the sign-in page straight away "
+           "and contact support.", _security_page(user))
 
 
 def payout_failed(item):

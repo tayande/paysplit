@@ -138,7 +138,8 @@ class SecurityAlertTests(TestCase):
         self.assertEqual(alert.title, "New sign-in to your account")
         self.assertIn("Chrome on Windows", alert.body)
         self.assertEqual(len(mail.outbox), 1)  # mandatory, even though every optional email is off
-        self.assertIn("If this wasn't you", mail.outbox[0].body)
+        self.assertIn("If it wasn't", mail.outbox[0].body)
+        self.assertEqual(alert.link, "/profile/#security")  # opens settings; nothing is reset by viewing it
 
     def test_a_failed_sign_in_sends_no_alert(self):
         self.client.post("/accounts/login/", {"email": "ada@example.com", "password": "wrong"})
