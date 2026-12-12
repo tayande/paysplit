@@ -1,6 +1,8 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 
+from accounts.forms import AlertingSetPasswordForm
+
 from . import views
 from .forms import StaffPasswordResetForm
 
@@ -34,6 +36,7 @@ urlpatterns = [
         "reset/<uidb64>/<token>/",
         auth_views.PasswordResetConfirmView.as_view(
             template_name="accounts/password_reset_confirm.html",
+            form_class=AlertingSetPasswordForm,  # sends the password-changed alert
             success_url=reverse_lazy("staff:password_reset_complete"),
             extra_context={"reset_url": "staff:password_reset"},
         ),

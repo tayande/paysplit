@@ -107,6 +107,37 @@ def verification_result(verification):
                f"{reason} Please try the verification again.", "/kyc/identity/")
 
 
+# ---------- Security alerts (scope §6: new-login/security alerts; always sent) ----------
+
+def describe_device(user_agent):
+    """A short, friendly name for the browser and system, e.g. "Chrome on Windows". Never the full header."""
+    agent = user_agent or ""
+    browser = next((name for key, name in [("Edg/", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"),
+                                           ("Chrome/", "Chrome"), ("Safari/", "Safari")] if key in agent), "a browser")
+    system = next((name for key, name in [("Android", "Android"), ("iPhone", "iPhone"), ("iPad", "iPad"),
+                                          ("Windows", "Windows"), ("Mac OS", "macOS"), ("Linux", "Linux")] if key in agent), "")
+    return f"{browser} on {system}" if system else browser
+
+
+def _when():
+    return timezone.localtime().strftime("%d %b %Y at %I:%M %p").replace(" 0", " ")
+
+
+def new_sign_in(request, user):
+    """Tell the user every time their account is signed in to, so an intruder is noticed quickly."""
+    device = describe_device(request.META.get("HTTP_USER_AGENT"))
+    notify(user, Notification.SECURITY_ALERT, "New sign-in to your account",
+           f"Your PaySplit account was signed in to on {_when()} from {device}. If this wasn't you, "
+           "reset your password straight away and contact support.", "/accounts/password-reset/")
+
+
+def password_changed(user):
+    """Tell the user their password changed (Settings or reset), in case someone else changed it."""
+    notify(user, Notification.SECURITY_ALERT, "Your password was changed",
+           f"The password for your PaySplit account was changed on {_when()}. If this wasn't you, "
+           "reset your password straight away and contact support.", "/accounts/password-reset/")
+
+
 def payout_failed(item):
     notify(item.execution.user, Notification.PAYOUT_FAILED, f"Payout to {item.destination_name} failed",
            f"{format_naira(item.amount_kobo)} to {item.destination_name} did not go through ({item.reason}). "

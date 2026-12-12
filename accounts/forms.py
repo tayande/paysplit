@@ -1,6 +1,6 @@
 import phonenumbers
 from django import forms
-from django.contrib.auth.forms import PasswordResetForm
+from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
@@ -149,3 +149,14 @@ class CustomerPasswordResetForm(PasswordResetForm):
 
     def get_users(self, email):
         return (user for user in super().get_users(email) if not user.is_staff)
+
+
+class AlertingSetPasswordForm(SetPasswordForm):
+    """The "choose a new password" step of a reset. After saving, the user gets a password-changed alert."""
+
+    def save(self, commit=True):
+        from notifications.services import password_changed
+
+        user = super().save(commit)
+        password_changed(user)
+        return user

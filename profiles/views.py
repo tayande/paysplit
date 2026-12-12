@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 from accounts.forms import DIAL_CODES, SUPPORTED_COUNTRIES
 from audit.models import AuditLog
 from audit.services import record
+from notifications import services as notifications
 from dashboard.forms import IncomeForm
 from payments.models import SalaryAccount
 
@@ -76,6 +77,7 @@ def profile_view(request):
         password.save()  # set_password also records when it changed
         update_session_auth_hash(request, password.user)  # stay signed in after the change
         record(AuditLog.PASSWORD_CHANGED, request=request)
+        notifications.password_changed(user)
         messages.success(request, "Your password was changed.")
         return redirect("profiles:profile")
 
