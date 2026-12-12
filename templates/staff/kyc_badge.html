@@ -1,0 +1,2 @@
+{# A user's KYC status in staff tables: green when approved, amber while pending, grey otherwise #}
+<span class="kyc-status kyc-status--{% if user.kyc_status == 'approved' %}ok{% elif user.kyc_status == 'in_progress' or user.kyc_status == 'pending_review' or user.kyc_status == 'action_required' %}wait{% else %}none{% endif %}">{% if user.kyc_status == 'approved' %}Verified{% else %}{{ user.get_kyc_status_display }}{% endif %}</span>

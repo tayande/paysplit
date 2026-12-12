@@ -1,0 +1,137 @@
+{% extends "staff/staff_base.html" %}
+{% load money humanize %}
+{% comment %}
+  One user (Figma "Manage Users" detail screens): header, four cards, and the tabs Transactions, Split,
+  Wallets, Beneficiary, Profile & Verification. Read-only: staff see a user's settings but cannot change them.
+{% endcomment %}
+
+{% block title %}{{ member.get_full_name }}{% endblock %}
+{% block nav_users %}is-active{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page__head">
+    <h1 class="page__title">Users</h1>
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="{% url 'staff:overview' %}">Dashboard</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+      <a href="{% url 'staff:users' %}">Manage Users</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+      <span aria-current="page">{{ member.get_full_name }}</span>
+    </nav>
+  </div>
+
+  {% include "partials/messages.html" %}
+
+  <section class="member-head" aria-label="User">
+    <span class="member-head__avatar" aria-hidden="true">{{ member.first_name|first|upper }}{{ member.last_name|first|upper }}</span>
+    <div>
+      <p class="member-head__name">{{ member.get_full_name }} {% include "staff/kyc_badge.html" with user=member %}</p>
+      <p class="member-head__meta"><span class="member-head__email">{{ member.email }}</span> Country: {{ country_name|default:"-" }} &nbsp;Joined: {{ member.date_joined|date:"Y-m-d" }}</p>
+    </div>
+  </section>
+
+  <section class="staff-cards staff-cards--four" aria-label="Summary">
+    <a class="metric-card" href="?tab=wallets">
+      <span class="metric-card__head">Active Wallet {% include "partials/icons/chevron-right.html" with size=20 %}</span>
+      <span class="metric-card__value">{{ cards.wallet_count }}</span>
+      <span class="metric-card__foot"><span>Cumulative balance: {{ cards.wallet_total|naira }}</span></span>
+    </a>
+    <a class="metric-card" href="?tab=beneficiary">
+      <span class="metric-card__head">Saved Beneficiaries {% include "partials/icons/chevron-right.html" with size=20 %}</span>
+      <span class="metric-card__value">{{ cards.beneficiary_count }}</span>
+      <span class="metric-card__foot"><span>Across {{ cards.beneficiary_categories }} categor{{ cards.beneficiary_categories|pluralize:"y,ies" }}</span></span>
+    </a>
+    <a class="metric-card" href="?tab=split">
+      <span class="metric-card__head">Active Split Rule {% include "partials/icons/chevron-right.html" with size=20 %}</span>
+      <span class="metric-card__value">{{ cards.active_rules }}</span>
+      <span class="metric-card__foot"><span>&nbsp;</span></span>
+    </a>
+    <a class="metric-card" href="?tab=profile">
+      <span class="metric-card__head">Expected Salary Date {% include "partials/icons/chevron-right.html" with size=20 %}</span>
+      <span class="metric-card__value">{% if payday %}{{ payday }} of month{% else %}Not set{% endif %}</span>
+      <span class="metric-card__foot"><span>&nbsp;</span></span>
+    </a>
+  </section>
+
+  <nav class="member-tabs" aria-label="User details">
+    {% for key, label in tabs %}
+      <a class="member-tabs__item {% if tab == key %}is-active{% endif %}" href="?tab={{ key }}" {% if tab == key %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+
+  <section class="panel">
+    {% if tab == "profile" %}
+      {% include "staff/tab_profile.html" %}
+    {% else %}
+      {% if tab == "wallets" %}
+        {% if wallet_cards %}
+          <div class="wallet-cards member-wallets">
+            {% for card in wallet_cards %}
+              {% with wallet=card.wallet %}
+              <article class="wallet-card wallet-card--{{ wallet.accent_color }}">
+                <div class="wallet-card__top">
+                  <div class="wallet-card__id">
+                    <span class="wallet-card__tile">{% include "destinations/wallet_icon.html" with category=wallet.category %}</span>
+                    <div>
+                      <h2 class="wallet-card__name">{{ wallet.name }}</h2>
+                      <p class="wallet-card__category">{{ wallet.get_category_display }}</p>
+                    </div>
+                  </div>
+                  <p class="wallet-card__balance">{{ card.balance|naira }}</p>
+                </div>
+                <div class="wallet-card__goal">
+                  {% if card.percent is not None %}
+                    <div class="wallet-card__goal-row"><span>Target: {{ wallet.target_kobo|naira }}</span><strong>{{ card.percent }}%</strong></div>
+                    <div class="progress" role="progressbar" aria-label="Progress towards target" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ card.percent }}">
+                      <span class="progress__fill" style="width: {{ card.percent }}%"></span>
+                      <span class="progress__thumb" style="--percent: {{ card.percent }}%"></span>
+                    </div>
+                  {% else %}
+                    <div class="wallet-card__goal-row"><span>No target set</span></div>
+                  {% endif %}
+                </div>
+                <p class="wallet-card__rule">{% if card.rule %}Split rule: {{ card.rule.name }} · {{ card.rule.get_amount_type_display }} {{ card.rule.method_display }} · priority {{ card.rule.priority }} · {{ card.rule.get_status_display }}{% else %}No split rule{% endif %}</p>
+                <div class="wallet-card__foot wallet-card__foot--center"><p class="wallet-card__date">Created:&nbsp; {{ wallet.created_at|date:"M j Y" }}</p></div>
+              </article>
+              {% endwith %}
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="member-empty">No wallets yet.</p>
+        {% endif %}
+      {% endif %}
+
+      <section class="table-card table-card--first" aria-labelledby="tab-title">
+        <form class="table-card__tools" method="get">
+          <h2 class="table-card__title" id="tab-title">{% if tab == "transactions" %}Transactions{% elif tab == "split" %}Split Rules{% elif tab == "wallets" %}Wallet Activity{% else %}Beneficiaries{% endif %}</h2>
+          <input type="hidden" name="tab" value="{{ tab }}">
+          <div class="table-card__filters">
+            <label class="search-box">
+              <span class="visually-hidden">Search</span>
+              {% include "partials/icons/search.html" with size=20 %}
+              <input type="search" name="q" value="{{ search }}" placeholder="Search">
+            </label>
+            <div class="segmented" role="group" aria-label="Filter">
+              {% for value, label in filters %}
+                <button class="segmented__item {% if filter == value %}is-active{% endif %}" type="submit" name="filter" value="{{ value }}">{{ label }}</button>
+              {% endfor %}
+            </div>
+          </div>
+        </form>
+        <div class="table-wrap">
+          {% if tab == "transactions" %}{% include "staff/tab_transactions.html" %}
+          {% elif tab == "split" %}{% include "staff/tab_split.html" %}
+          {% elif tab == "wallets" %}{% include "staff/tab_wallet_activity.html" %}
+          {% else %}{% include "staff/tab_beneficiaries.html" %}{% endif %}
+        </div>
+        <div class="table-card__foot">
+          <p class="table-card__count">Showing {{ page.object_list|length }} of {{ page.paginator.count|intcomma }}</p>
+          {% if page.paginator.num_pages > 1 %}{% include "destinations/pagination_links.html" %}{% endif %}
+        </div>
+      </section>
+      {% if tab == "split" %}{% include "staff/split_history.html" %}{% endif %}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

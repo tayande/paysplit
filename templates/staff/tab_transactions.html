@@ -1,0 +1,20 @@
+{% load money %}
+<table class="data-table">
+  <thead>
+    <tr><th scope="col">Reference</th><th scope="col">Destination</th><th scope="col">Category</th><th scope="col">Date</th><th scope="col">Status</th><th scope="col">Amount</th></tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+      <tr>
+        <td>{{ row.reference }}</td>
+        <td><span class="row-icon">{% if row.amount_kobo > 0 %}{% include "partials/icons/money-receive.html" with size=14 %}{% else %}{% include "partials/icons/money-send.html" with size=14 %}{% endif %}</span>{% if row.item %}{{ row.item.destination_name }}{% if row.item.wallet_id %} Wallet{% endif %}{% else %}{{ row.description }}{% endif %}</td>
+        <td><span class="chip">{{ row.kind }}</span></td>
+        <td>{{ row.date|date:"M j, Y" }} | {{ row.date|date:"g:iA" }}</td>
+        <td>{% include "transactions/status_badge.html" with status=row.status label=row.status_label %}</td>
+        <td class="amount {% if row.amount_kobo > 0 %}amount--in{% elif row.item.beneficiary_id %}amount--danger{% else %}amount--out{% endif %}">{% if row.amount_kobo > 0 %}{{ row.amount_kobo|naira }}{% else %}-{{ row.amount_kobo|naira|slice:"1:" }}{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td class="data-table__empty" colspan="6">No transactions{% if search or filter != "all" %} match{% else %} yet{% endif %}.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>

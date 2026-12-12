@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% comment %}
+  Layout for staff pages (Figma "Admin"): the same top bar as the user side, with Overview, Manage Users,
+  Salary Transactions and Audit Log (not in the Figma designs; added for PRD FR-31 and the audit log) and Settings. A page marks its own nav link with the matching nav_ block.
+{% endcomment %}
+
+{% block body_class %}app{% endblock %}
+
+{% block header %}
+<header class="app-bar">
+  {% include "partials/logo.html" %}
+  <nav class="app-nav" aria-label="Staff">
+    <a class="app-nav__link {% block nav_overview %}{% endblock %}" href="{% url 'staff:overview' %}">Overview</a>
+    <a class="app-nav__link {% block nav_users %}{% endblock %}" href="{% url 'staff:users' %}">Manage Users</a>
+    <a class="app-nav__link {% block nav_salaries %}{% endblock %}" href="{% url 'staff:salaries' %}">Salary Transactions</a>
+    <a class="app-nav__link {% block nav_audit %}{% endblock %}" href="{% url 'staff:audit_log' %}">Audit Log</a>
+    <a class="app-nav__link {% block nav_settings %}{% endblock %}" href="{% url 'staff:settings' %}">Settings</a>
+  </nav>
+  <div class="app-bar__tools">
+    <span class="tool-btn" aria-hidden="true">{% include "partials/icons/search.html" with size=20 %}</span>
+    <span class="tool-btn" aria-hidden="true">{% include "partials/icons/notification.html" with size=20 %}</span>
+    <a class="profile__pill" href="{% url 'staff:settings' %}" aria-label="Settings for {{ request.user.get_full_name }}">
+      <span class="profile__avatar" aria-hidden="true">{{ request.user.first_name|first|upper }}</span>
+      <span>{{ request.user.first_name }}</span>
+    </a>
+  </div>
+</header>
+{% endblock %}
+
+{% block messages %}{% endblock %}

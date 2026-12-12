@@ -63,7 +63,7 @@ def open_salary_account(user, provider, id_type, id_number):
     return account
 
 
-def record_credit(salary_account, credit, simulated=False, provider=None):
+def record_credit(salary_account, credit, simulated=False, provider=None, paid_by=None):
     """
     Record one confirmed salary payment in the ledger, once, then split it by the user's rules.
     Returns True if it was new.
@@ -95,6 +95,7 @@ def record_credit(salary_account, credit, simulated=False, provider=None):
                 paid_at=credit.paid_at,
                 ledger_transaction=ledger_transaction,
                 is_simulated=simulated,
+                paid_by=paid_by,
             )
     except IntegrityError:
         # Another request recorded this same payment a moment earlier; nothing more to do
@@ -129,13 +130,14 @@ class SandboxOnly(Exception):
     """Simulated payments are refused outside sandbox mode."""
 
 
-def simulate_salary_credit(salary_account, amount_kobo, sender_name="Sandbox employer"):
+def simulate_salary_credit(salary_account, amount_kobo, sender_name="Sandbox employer", paid_by=None):
     """
     Sandbox only: record a test salary payment, as if the employer had paid into the salary account.
 
     The payment provider's test mode has no API to fake an incoming bank transfer, so staff use this to
     test and demo the salary flow. It goes through record_credit, exactly like a real payment, and is
-    marked as simulated. Returns the SalaryCredit.
+    marked as simulated. paid_by is the staff member who paid it from the admin area, if any.
+    Returns the SalaryCredit.
     """
     if not settings.PAYMENTS_SANDBOX:
         raise SandboxOnly("Simulated salary payments are only allowed with sandbox (test) keys.")
@@ -151,7 +153,7 @@ def simulate_salary_credit(salary_account, amount_kobo, sender_name="Sandbox emp
         sender_name=sender_name,
         paid_at=timezone.now(),
     )
-    record_credit(salary_account, credit, simulated=True)
+    record_credit(salary_account, credit, simulated=True, paid_by=paid_by)
     return SalaryCredit.objects.get(provider_credit_id=credit.credit_id)
 
 

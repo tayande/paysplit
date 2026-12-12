@@ -1,0 +1,102 @@
+{% extends "staff/staff_base.html" %}
+{% load money %}
+{% comment %}
+  One salary (PRD FR-31, FR-32): who received it, the amount submitted and confirmed, the provider reference,
+  the administrator for an admin pay-in, and the split breakdown: each rule's destination, requested and
+  allocated amount, status or skip reason, and the salary left over.
+{% endcomment %}
+
+{% block title %}Salary details{% endblock %}
+{% block nav_salaries %}is-active{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page__head">
+    <h1 class="page__title">Salary Details</h1>
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="{% url 'staff:overview' %}">Dashboard</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+      <a href="{% url 'staff:salaries' %}">Salary Transactions</a>
+      <span class="breadcrumbs__sep" aria-hidden="true">/</span>
+      <span aria-current="page">{{ credit.ledger_transaction.reference }}</span>
+    </nav>
+  </div>
+
+  {% include "partials/messages.html" %}
+
+  <section class="panel">
+    <article class="alloc-card">
+      <div class="alloc-card__top">
+        <div>
+          <p class="alloc-card__label">Salary for <a href="{% url 'staff:user_detail' member.pk %}">{{ member.get_full_name }}</a> ({{ member.email }})</p>
+          <p class="alloc-card__baseline">{{ credit.amount_kobo|naira }}</p>
+          <p class="alloc-card__hint">{% if credit.paid_by_id %}Admin test pay-in by {{ credit.paid_by.get_full_name }}{% elif credit.is_simulated %}Sandbox test payment{% else %}From {{ credit.sender_name|default:"employer" }}{% endif %} · recorded {{ credit.recorded_at|date:"M j, Y" }} at {{ credit.recorded_at|date:"g:iA" }}</p>
+        </div>
+        <dl class="alloc-card__figures">
+          <div><dt>Split status</dt><dd>{% if execution %}{% include "splits/status_badge.html" with status=execution.status label=execution.get_status_display %}{% else %}<span class="badge badge--muted">Not split</span>{% endif %}</dd></div>
+          <div><dt>Allocated</dt><dd>{{ allocated_total|naira }}</dd></div>
+          <div><dt>Remaining salary</dt><dd>{{ remaining|naira }}</dd></div>
+        </dl>
+      </div>
+    </article>
+
+    <section class="partition salary-facts">
+      <div class="partition__head"><h2 class="partition__title">Payment details</h2></div>
+      <div class="partition__card">
+        <dl class="receipt__rows">
+          {% if credit.paid_by_id %}<div><dt>Amount submitted</dt><dd>{{ credit.amount_kobo|naira }}</dd></div>{% endif %}
+          <div><dt>Amount confirmed</dt><dd>{{ credit.amount_kobo|naira }}</dd></div>
+          {% if credit.fee_kobo %}<div><dt>Provider fee</dt><dd>{{ credit.fee_kobo|naira }}</dd></div>{% endif %}
+          <div><dt>Provider reference</dt><dd>{{ credit.provider_credit_id }}{% if credit.is_simulated %} <span class="data-table__muted">(sandbox simulator)</span>{% endif %}</dd></div>
+          <div><dt>PaySplit reference</dt><dd>{{ credit.ledger_transaction.reference }}</dd></div>
+          <div><dt>Salary account</dt><dd>{{ credit.salary_account.bank_name }} ******{{ credit.salary_account.account_number|slice:"-4:" }}</dd></div>
+          <div><dt>Administrator</dt><dd>{% if credit.paid_by_id %}{{ credit.paid_by.get_full_name }} ({{ credit.paid_by.email }}){% else %}-{% endif %}</dd></div>
+          <div><dt>Result</dt><dd>{% if execution %}{{ execution.get_status_display }}{% else %}Not split (no active rules){% endif %}</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="table-card" aria-labelledby="breakdown-title">
+      <div class="table-card__tools">
+        <h2 class="table-card__title" id="breakdown-title">Split breakdown</h2>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Priority</th>
+              <th scope="col">Destination</th>
+              <th scope="col">Reference</th>
+              <th scope="col">Status</th>
+              <th scope="col">Requested</th>
+              <th scope="col" class="data-table__right">Allocated</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              {% with item=row.item %}
+              <tr>
+                <td>{{ item.priority }}</td>
+                <td>
+                  {{ item.destination_name }} {% if item.wallet_id %}(wallet){% else %}(beneficiary){% endif %}
+                  {% if item.reason %}<span class="data-table__muted item-reason">{{ item.reason }}</span>{% endif %}
+                </td>
+                <td>{{ item.reference }}</td>
+                <td>{% include "splits/status_badge.html" with status=item.status label=item.get_status_display %}</td>
+                <td class="amount">{{ row.requested|naira }}</td>
+                <td class="data-table__right amount">{{ row.allocated|naira }}</td>
+              </tr>
+              {% endwith %}
+            {% empty %}
+              <tr><td class="data-table__empty" colspan="6">Not split: this user had no active split rules, so the whole salary stayed in their salary account.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-card__foot">
+        <p class="table-card__count">A beneficiary payout shows Pending until the bank confirms it. If it fails, the money goes back to the user's salary account.</p>
+      </div>
+    </section>
+  </section>
+</div>
+{% endblock %}

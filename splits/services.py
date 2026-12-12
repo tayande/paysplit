@@ -18,6 +18,8 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
+from audit.models import AuditLog
+from audit.services import record
 from ledger.services import (
     balance_of,
     get_external_account,
@@ -25,6 +27,7 @@ from ledger.services import (
     get_salary_account,
     transfer,
 )
+from ledger.money import format_naira
 from notifications import services as notifications
 from payments import get_provider
 from payments.models import SalaryCredit
@@ -177,12 +180,16 @@ def apply_transfer_result(item, result):
             transfer(get_payouts_in_transit_account(), get_external_account(), item.amount_kobo,
                      f"{item.reference}-PAID", f"Paid to {item.destination_name}")
             item.status = SplitItem.SUCCESSFUL
+            record(AuditLog.PAYOUT_PAID, target_user=user,
+                   details=f"{format_naira(item.amount_kobo)} to {item.destination_name}, reference {item.reference}")
         elif item.status == SplitItem.PENDING and result.status in (TransferResult.FAILED, TransferResult.REVERSED):
             transfer(get_payouts_in_transit_account(), get_salary_account(user), item.amount_kobo,
                      f"{item.reference}-RETURNED", f"Payout to {item.destination_name} failed; money returned")
             item.status = SplitItem.FAILED
             item.reason = (result.failure_reason or "The bank did not accept the transfer.")[:200]
             notifications.payout_failed(item)
+            record(AuditLog.PAYOUT_FAILED, target_user=user,
+                   details=f"{format_naira(item.amount_kobo)} to {item.destination_name}, reference {item.reference}: {item.reason}")
         elif item.status == SplitItem.SUCCESSFUL and result.status == TransferResult.REVERSED:
             # The bank paid, then sent the money back
             transfer(get_external_account(), get_salary_account(user), item.amount_kobo,
@@ -190,6 +197,8 @@ def apply_transfer_result(item, result):
             item.status = SplitItem.FAILED
             item.reason = "The bank reversed the transfer."
             notifications.payout_failed(item)
+            record(AuditLog.PAYOUT_FAILED, target_user=user,
+                   details=f"{format_naira(item.amount_kobo)} to {item.destination_name}, reference {item.reference}: reversed")
         else:
             return  # still pending, or already recorded
 
@@ -228,6 +237,8 @@ def _update_status(execution):
     execution.save(update_fields=["status", "finished_at"])
     if just_finished:
         notifications.split_finished(execution)  # once per run, when its final status is known
+        record(AuditLog.SPLIT_FINISHED, target_user=execution.user,
+               details=f"Salary {format_naira(execution.salary_kobo)}: {execution.get_status_display()}")
 
 
 # ---------- Managing rules (the Split Rules page) ----------

@@ -1,0 +1,65 @@
+{% load money %}
+{% comment %}
+  Pay salary (sandbox, PRD FR-32). Not drawn in Figma (only the dimmed page behind it), so it uses the app's
+  pop-up style. Before paying, staff review the salary account and the active split rules in the order they run.
+  The salary is recorded like a real payment and split by those rules; refused with live keys.
+{% endcomment %}
+<div class="overlay overlay--app">
+  <section class="sheet sheet--narrow" role="dialog" aria-modal="true" aria-labelledby="pay-title">
+    <header class="sheet__header sheet__header--subtitle">
+      <h2 class="sheet__title" id="pay-title">Pay salary</h2>
+      <p class="sheet__subtitle">Sandbox test payment to {{ pay_user.get_full_name }}</p>
+      <a class="sheet__close" href="{% url 'staff:users' %}" aria-label="Close">{% include "partials/icon_close.html" %}</a>
+    </header>
+    {% if pay_block %}
+      <div class="sheet__body sheet__body--single">
+        <p class="form-error" role="alert">{{ pay_user.get_full_name }} cannot be paid yet: {{ pay_block|lower }}. Only verified users with an open salary account can receive a test salary.</p>
+      </div>
+      <div class="sheet__actions">
+        <a class="sheet__btn sheet__btn--secondary" href="{% url 'staff:users' %}">Close</a>
+      </div>
+    {% else %}
+    <form method="post" action="{% url 'staff:pay_salary' pay_user.pk %}" novalidate>
+      {% csrf_token %}
+      <div class="sheet__body sheet__body--single">
+        <dl class="receipt__rows pay-summary">
+          <div><dt>Employee</dt><dd>{{ pay_user.get_full_name }} ({{ pay_user.email }})</dd></div>
+          <div><dt>Salary account</dt><dd>{{ pay_account.bank_name }} {{ pay_account.account_number }}</dd></div>
+          <div><dt>Employer</dt><dd>{{ pay_user.employer|default:"-" }}</dd></div>
+        </dl>
+
+        <h3 class="pay-rules__title">Active split rules, in the order they run</h3>
+        {% if pay_rules %}
+          <table class="pay-rules">
+            <thead><tr><th scope="col">Priority</th><th scope="col">Destination</th><th scope="col">Method</th><th scope="col">Value</th></tr></thead>
+            <tbody>
+              {% for rule in pay_rules %}
+                <tr>
+                  <td>{{ rule.priority }}</td>
+                  <td>{{ rule.destination.name }} <span class="data-table__muted">({% if rule.wallet %}wallet{% else %}beneficiary{% endif %})</span></td>
+                  <td>{{ rule.get_amount_type_display }}</td>
+                  <td>{{ rule.method_display }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="field__hint">No active split rules: the whole salary will stay in the salary account.</p>
+        {% endif %}
+
+        <div class="field">
+          <label class="field__label" for="id_amount">{{ pay_form.amount.label }}</label>
+          <input type="text" name="amount" id="id_amount" value="{{ pay_form.amount.value|default:'' }}" inputmode="decimal" placeholder="e.g ₦250,000" {% if pay_form.amount.errors %}aria-invalid="true"{% endif %} autofocus>
+          {% for error in pay_form.amount.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+          <p class="field__hint">Starts at the employee's expected salary. It is split by the rules above as soon as it is recorded.</p>
+        </div>
+        {% if already_paid %}<p class="field__hint" role="status">Note: this employee has already received a salary this month.</p>{% endif %}
+      </div>
+      <div class="sheet__actions">
+        <a class="sheet__btn sheet__btn--secondary" href="{% url 'staff:users' %}">Cancel</a>
+        <button class="sheet__btn sheet__btn--primary" type="submit">Pay salary</button>
+      </div>
+    </form>
+    {% endif %}
+  </section>
+</div>

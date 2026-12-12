@@ -1,0 +1,25 @@
+{% load money %}
+{% comment %}A user's split history (PRD FR-30, FR-31): each salary split and its result; each opens its breakdown.{% endcomment %}
+<section class="table-card" aria-labelledby="history-title">
+  <div class="table-card__tools"><h2 class="table-card__title" id="history-title">Split History</h2></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th scope="col">Date</th><th scope="col">Salary</th><th scope="col">Trigger</th><th scope="col">Status</th><th scope="col" class="data-table__right">Action</th></tr>
+      </thead>
+      <tbody>
+        {% for execution in executions %}
+          <tr>
+            <td>{{ execution.created_at|date:"M j, Y" }} | {{ execution.created_at|date:"g:iA" }}</td>
+            <td class="amount">{{ execution.salary_kobo|naira }}</td>
+            <td>{{ execution.get_trigger_display }}</td>
+            <td>{% include "splits/status_badge.html" with status=execution.status label=execution.get_status_display %}</td>
+            <td class="data-table__right"><a class="row-chevron" href="{% url 'staff:salary_detail' execution.salary_credit_id %}" aria-label="Open this split">{% include "partials/icons/chevron-right.html" with size=18 %}</a></td>
+          </tr>
+        {% empty %}
+          <tr><td class="data-table__empty" colspan="5">No salary has been split for this user yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>

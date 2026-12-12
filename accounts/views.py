@@ -5,6 +5,9 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
+from audit.models import AuditLog
+from audit.services import record
+
 from . import services
 from .forms import DIAL_CODES, SUPPORTED_COUNTRIES, LoginForm, ProfileBasicsForm, SignUpForm
 from .models import User
@@ -89,7 +92,11 @@ def login_view(request):
             user = authenticate(request, email=email, password=form.cleaned_data["password"])
             if user is None:
                 services.record_login_failure(email)
+                record(AuditLog.LOGIN_FAILED, details=email, request=request)
                 error = "Incorrect email or password."
+            elif user.is_staff:
+                # Staff use the separate admin sign-in (PRD FR-29)
+                error = "This is a staff account. Please sign in on the staff sign-in page."
             else:
                 services.clear_login_failures(email)
                 if not user.is_email_verified:
@@ -100,6 +107,7 @@ def login_view(request):
                     messages.info(request, "Please verify your email to continue.")
                     return redirect("accounts:verify_email")
                 login(request, user)
+                record(AuditLog.LOGIN, request=request)
                 # Ticked: 30-day session. Unticked: session ends when the browser closes.
                 request.session.set_expiry(REMEMBER_ME_SECONDS if form.cleaned_data["remember"] else 0)
                 return redirect("dashboard:home")

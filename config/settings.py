@@ -46,6 +46,8 @@ INSTALLED_APPS = [
     "notifications",
     "transactions",
     "dashboard",
+    "audit",
+    "staff",
 ]
 
 MIDDLEWARE = [
@@ -56,6 +58,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "staff.access.KeepStaffOnStaffPages",  # staff accounts stay on the staff pages
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
