@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "dashboard",
     "audit",
     "profiles",
+    "health",
     "staff",
 ]
 

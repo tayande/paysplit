@@ -22,6 +22,7 @@ urlpatterns = [
     path("transactions/", include("transactions.urls")),
     path("dashboard/", include("dashboard.urls")),
     path("profile/", include("profiles.urls")),
+    path("health/", include("health.urls")),  # for Render and uptime monitors
     path("staff/", include("staff.urls")),
     path("admin/", admin.site.urls),
 ]
