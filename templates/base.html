@@ -7,7 +7,11 @@
   <title>{% block title %}PaySplit{% endblock %} · PaySplit</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400&family=DM+Sans:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400&family=Poppins:wght@400;500&family=DM+Sans:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap">
+  {# Browser tab icon (favicon): the PaySplit logo mark; .ico for older browsers, a larger PNG for phones' home screens #}
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="icon" href="{% static 'img/favicon-32.png' %}" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
   <link rel="stylesheet" href="{% static 'css/paysplit.css' %}">
 </head>
 <body class="{% block body_class %}{% endblock %}">

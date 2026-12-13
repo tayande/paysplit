@@ -21,7 +21,7 @@ def staff_required(view):
 
 
 # Addresses a signed-in staff account may still open outside /staff/
-STAFF_ALLOWED_PREFIXES = ("/staff/", "/admin/", "/static/", "/health/", "/api/")
+STAFF_ALLOWED_PREFIXES = ("/staff/", "/admin/", "/static/", "/health/", "/api/", "/favicon.ico")
 
 
 class KeepStaffOnStaffPages:

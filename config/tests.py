@@ -205,3 +205,29 @@ class ApiDocumentationTests(TestCase):
                     resolve(path.replace("{reference}", "SAL-1"))
                 except Resolver404:
                     self.fail(f"{path} is in the OpenAPI document but not in the URLs")
+
+
+class LandingAndFaviconTests(TestCase):
+    """Issue #46: the landing page matches Figma (one Get Started, store badges) and every page has the PaySplit icon."""
+
+    def test_landing_has_one_get_started_and_the_store_badges(self):
+        page = self.client.get("/").content.decode()
+        self.assertEqual(page.count("Get Started"), 1)
+        self.assertIn('aria-label="App Store"', page)
+        self.assertIn('aria-label="Google Play"', page)
+        self.assertIn("Mobile app coming soon", page)
+
+    def test_badges_are_not_links(self):
+        page = self.client.get("/").content.decode()
+        self.assertNotIn("apps.apple.com", page)
+        self.assertNotIn("play.google.com", page)
+
+    def test_every_page_has_the_favicon(self):
+        for path in ["/", "/accounts/login/", "/staff/login/", "/api/docs/"]:
+            with self.subTest(path=path):
+                self.assertContains(self.client.get(path), "img/favicon.svg")
+
+    def test_favicon_ico_address(self):
+        response = self.client.get("/favicon.ico")
+        self.assertEqual(response.status_code, 301)
+        self.assertIn("img/favicon.ico", response["Location"])

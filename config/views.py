@@ -1,7 +1,8 @@
 """Site-wide views: the server error page and the API documentation."""
 from django.conf import settings
 from django.http import FileResponse, HttpResponseServerError
-from django.shortcuts import render
+from django.shortcuts import redirect, render
+from django.templatetags.static import static
 from django.views.decorators.http import require_GET
 from django.template import loader
 
@@ -33,3 +34,8 @@ def openapi_view(request):
 def api_docs_view(request):
     """The same document shown as a readable, clickable page (Swagger UI)."""
     return render(request, "api_docs.html")
+
+
+def favicon_view(request):
+    """Browsers and search engines ask for /favicon.ico directly; send them to the PaySplit icon."""
+    return redirect(static("img/favicon.ico"), permanent=True)

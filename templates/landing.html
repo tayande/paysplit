@@ -29,9 +29,21 @@
 <section class="hero">
   <div class="hero__content">
     <h1 class="hero__title">We automate salary partitions that ignite financial clarity.</h1>
-    <a class="btn btn--tall btn--primary" href="/accounts/signup/">
-      Get Started {% include "partials/icon_arrow.html" %}
-    </a>
+    {% comment %}
+      Figma shows the store badges here. PaySplit's mobile app is not in the stores yet, so they are
+      pictures, not links, with a note saying so; Get Started is in the top bar, as in Figma.
+    {% endcomment %}
+    <div class="store-badges">
+      <span class="store-badge" role="img" aria-label="App Store">
+        {% include "partials/icons/apple.html" %}
+        <span class="store-badge__text" aria-hidden="true"><small>Download on the</small>App Store</span>
+      </span>
+      <span class="store-badge" role="img" aria-label="Google Play">
+        {% include "partials/icons/google-play.html" %}
+        <span class="store-badge__text" aria-hidden="true"><small>Download on the</small>Google play</span>
+      </span>
+      <p class="store-badges__note">Mobile app coming soon</p>
+    </div>
   </div>
   <img class="hero__laptop"
        src="{% static 'img/hero-laptop.png' %}"
