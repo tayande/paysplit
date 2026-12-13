@@ -1,7 +1,10 @@
 {% if messages %}
-<ul class="messages {{ extra_class }}" role="status" aria-live="polite">
-  {% for message in messages %}
-    <li class="message message--{{ message.tags }}">{{ message }}</li>
-  {% endfor %}
-</ul>
+{# The live region wraps the list, so the list keeps its list role for screen readers (WCAG 1.3.1) #}
+<div role="status" aria-live="polite">
+  <ul class="messages {{ extra_class }}">
+    {% for message in messages %}
+      <li class="message message--{{ message.tags }}">{{ message }}</li>
+    {% endfor %}
+  </ul>
+</div>
 {% endif %}

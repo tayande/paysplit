@@ -29,6 +29,7 @@
       </div>
       <div class="detail-head__actions">
         <a class="btn-text" href="{% url 'destinations:wallet_edit' wallet.pk %}">{% include "partials/icons/edit.html" with size=16 %}Edit Wallet</a>
+        <a class="btn-text btn-text--danger" href="{% url 'destinations:wallet_remove' wallet.pk %}">{% include "partials/icons/trash.html" with size=16 %}Remove</a>
         {% if can_move %}
           <a class="btn-action" href="{% url 'destinations:wallet_move' wallet.pk %}">{% include "partials/icons/money-move.html" with size=16 %}Move</a>
         {% else %}
@@ -98,6 +99,7 @@
 {% block modal %}
   {% if wallet_form %}{% include "destinations/wallet_form_modal.html" with form=wallet_form %}{% endif %}
   {% if move_form %}{% include "destinations/move_modal.html" %}{% endif %}
+  {% if remove_wallet %}{% include "destinations/wallet_remove_modal.html" %}{% endif %}
 {% endblock %}
 
 {% block scripts %}

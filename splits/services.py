@@ -68,6 +68,8 @@ def plan_split(user, salary_kobo, available_kobo):
         amount = rule.amount_for(salary_kobo)
         if rule.beneficiary and rule.beneficiary.archived_at:
             plan.append(PlannedItem(rule, amount, False, "The beneficiary was removed."))
+        elif rule.wallet and rule.wallet.archived_at:
+            plan.append(PlannedItem(rule, amount, False, "The wallet was removed."))
         elif amount <= 0:
             plan.append(PlannedItem(rule, 0, False, "The amount is zero for this salary."))
         elif amount > left:
@@ -267,14 +269,19 @@ def _update_status(execution):
 
 # ---------- Managing rules (the Split Rules page) ----------
 
-def activation_block(user):
+def activation_block(user, rule=None):
     """
     Why this user cannot activate a rule yet, or "" if they can (PRD FR-06, FR-16): activation is a
     financial instruction, so it waits for identity verification. Drafts can always be saved.
+    A rule whose wallet or beneficiary was removed cannot be activated again (PRD 10: never redirected).
     """
     if not user.is_kyc_approved:
         return ("Activating a rule unlocks after your identity verification (KYC) is approved. "
                 "Save it as a draft for now; you can activate it once you are verified.")
+    if rule and rule.wallet and rule.wallet.archived_at:
+        return f"{rule.name} cannot be activated: its wallet was removed."
+    if rule and rule.beneficiary and rule.beneficiary.archived_at:
+        return f"{rule.name} cannot be activated: its beneficiary was removed."
     return ""
 
 

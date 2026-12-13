@@ -13,7 +13,7 @@
       {% include "partials/field.html" with field=form.last_name %}
     </div>
     {% include "partials/field.html" with field=form.email %}
-    {% include "partials/password_field.html" with field=form.password1 %}
+    {% include "partials/password_field.html" with field=form.password1 show_rules=True %}
     {% include "partials/password_field.html" with field=form.password2 %}
   </div>
   <div class="modal__actions">

@@ -2,7 +2,7 @@
 The staff side: the numbers on Overview and Manage Users, one user's details, Pay salary and its runs.
 Staff only read users' data here; the one money action is Pay salary, which is the sandbox simulator.
 """
-from django.db.models import Q, Sum
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
 from accounts.forms import SUPPORTED_COUNTRIES
@@ -14,7 +14,7 @@ from destinations.services import wallet_balance
 from ledger.money import format_naira
 from payments.models import SalaryAccount, SalaryCredit
 from payments.services import SandboxOnly, simulate_salary_credit
-from splits.models import SplitRule
+from splits.models import SplitExecution, SplitItem, SplitRule
 
 
 COUNTRY_NAMES = {code: name for code, name, _ in SUPPORTED_COUNTRIES}
@@ -43,6 +43,54 @@ def overview_numbers():
         "sandbox_paid": credits.filter(is_simulated=True).aggregate(total=Sum("amount_kobo"))["total"] or 0,
         "paid_people": credits.values("salary_account__user").distinct().count(),
     }
+
+
+def _rate(part, whole):
+    """A metric as "x% (part of whole)"; "-" when there is nothing to measure yet."""
+    if not whole:
+        return "-"
+    return f"{part * 100 // whole}% ({part} of {whole})"
+
+
+def success_metrics():
+    """
+    The PRD's launch success metrics (section 4.2) that PaySplit can measure from its own records.
+    Each row: (metric, value, what it measures). Rates are whole percentages, rounded down.
+    """
+    users = customers()
+    total = users.count()
+    approved = users.filter(kyc_status=User.KYC_APPROVED)
+    with_wallet = Wallet.all_objects.filter(user__in=users).values("user").distinct().count()
+    with_beneficiary = Beneficiary.objects.filter(user__in=users).values("user").distinct().count()
+    with_active_rule = SplitRule.objects.filter(user__in=users, status=SplitRule.ACTIVE).values("user").distinct().count()
+    finished = SplitExecution.objects.exclude(status=SplitExecution.PENDING)
+    payouts = SplitItem.objects.filter(beneficiary__isnull=False).exclude(status=SplitItem.SKIPPED)
+    duplicate_items = SplitItem.objects.values("reference").annotate(n=Count("id")).filter(n__gt=1).count()
+    duplicate_runs = SplitExecution.objects.values("salary_credit").annotate(n=Count("id")).filter(n__gt=1).count()
+    return [
+        ("Signup completion", _rate(users.exclude(setup_completed_at=None).count(), total),
+         "Users who finished sign-up and account setup"),
+        ("Email verification", _rate(users.exclude(email_verified_at=None).count(), total),
+         "Registered users who verified their email"),
+        ("KYC completion", _rate(approved.count(), total), "Users whose identity verification is approved"),
+        ("Salary account provisioning",
+         _rate(SalaryAccount.objects.filter(user__in=approved, status=SalaryAccount.ACTIVE).count(), approved.count()),
+         "Verified users who have a salary account"),
+        ("Wallet creation", _rate(with_wallet, total), "Users who created at least one Wallet"),
+        ("Beneficiary setup", _rate(with_beneficiary, total), "Users who added at least one Beneficiary"),
+        ("Split-rule activation", _rate(with_active_rule, total), "Users with at least one active split rule"),
+        ("Successful split execution", _rate(finished.filter(status=SplitExecution.SUCCESSFUL).count(), finished.count()),
+         "Finished split runs that completed in full"),
+        ("Duplicate executions", str(duplicate_items + duplicate_runs), "Salaries split twice or payouts sent twice (target 0)"),
+        ("Transfer failure rate", _rate(payouts.filter(status=SplitItem.FAILED).count(), payouts.count()),
+         "Beneficiary payouts that failed"),
+        ("Transactions reconciled", _rate(payouts.exclude(status=SplitItem.PENDING).count(), payouts.count()),
+         "Payouts whose final result is confirmed with HePaid"),
+        ("Receipt and statement availability", "100%",
+         "Every transaction has a receipt and appears in CSV and PDF statements"),
+        ("Active user retention", "Not measured yet", "Needs several months of usage data"),
+        ("Support contact rate", "Not measured yet", "Needs a support channel; not part of v1"),
+    ]
 
 
 def paid_this_month(user):

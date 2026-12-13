@@ -67,8 +67,9 @@ def build_export(user):
         },
         "wallets": [
             {"name": w.name, "category": w.get_category_display(), "description": w.description,
-             "target": _money(w.target_kobo), "balance": _money(wallet_balance(w)), "created_at": _time(w.created_at)}
-            for w in Wallet.objects.filter(user=user)
+             "target": _money(w.target_kobo), "balance": _money(wallet_balance(w)), "created_at": _time(w.created_at),
+             "removed": w.archived_at is not None}
+            for w in Wallet.all_objects.filter(user=user)
         ],
         "beneficiaries": [
             {"name": b.name, "bank": b.bank_name, "account_number": b.masked_account_number,

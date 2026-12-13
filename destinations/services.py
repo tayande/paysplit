@@ -113,6 +113,28 @@ def move_to_salary(wallet, amount_kobo, reference):
         )
 
 
+class RemoveError(Exception):
+    """The wallet cannot be removed yet; the message says why."""
+
+
+def remove_wallet(wallet):
+    """
+    Remove a wallet (PRD 7.4, 10). Only allowed at a zero balance with nothing pending, so no money is
+    ever stranded. The wallet is hidden, not deleted: its ledger history stays for statements and audits,
+    and its split rule is paused so it is never silently redirected.
+    """
+    from splits.models import SplitItem, SplitRule
+
+    if wallet_balance(wallet) != 0:
+        raise RemoveError("Move the money in this wallet back to your salary account first. Only an empty wallet can be removed.")
+    if SplitItem.objects.filter(wallet=wallet, status=SplitItem.PENDING).exists():
+        raise RemoveError("This wallet has a pending transaction. Try again once it has finished.")
+    with transaction.atomic():
+        wallet.archived_at = timezone.now()
+        wallet.save(update_fields=["archived_at"])
+        SplitRule.objects.filter(wallet=wallet).exclude(status=SplitRule.DRAFT).update(status=SplitRule.PAUSED)
+
+
 def archive_beneficiary(beneficiary):
     """'Delete' only hides the beneficiary; its history stays for statements and audits."""
     if beneficiary.archived_at is None:
