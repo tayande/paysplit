@@ -29,6 +29,8 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/openapi.yaml", views.openapi_view, name="openapi"),
     path("api/docs/", views.api_docs_view, name="api_docs"),
+    # Browsers and search engines ask for /favicon.ico directly; send them to the PaySplit icon
+    path("favicon.ico", views.favicon_view),
 ]
 # A branded 500 page that shows the request id (404, 403, 400 use the templates of the same name)
 handler500 = "config.views.server_error"
