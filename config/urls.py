@@ -26,3 +26,5 @@ urlpatterns = [
     path("staff/", include("staff.urls")),
     path("admin/", admin.site.urls),
 ]
+# A branded 500 page that shows the request id (404, 403, 400 use the templates of the same name)
+handler500 = "config.views.server_error"

@@ -1,0 +1,6 @@
+{% extends "errors/error_base.html" %}
+{% block title %}Something went wrong{% endblock %}
+{% block code %}Error 500{% endblock %}
+{% block heading %}Something went wrong on our side{% endblock %}
+{% block text %}We've been told about it automatically and are looking into it. No payment is sent twice: you can safely try again in a moment.{% endblock %}
+{% block extra %}{% if request_id %}<p class="error-card__ref">Reference for support: <code>{{ request_id }}</code></p>{% endif %}{% endblock %}
