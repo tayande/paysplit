@@ -55,3 +55,38 @@ document.querySelectorAll("[data-copy-text]").forEach((button) => {
     });
   });
 });
+
+// Loading state (scope §6 "All UI states"): once a form that changes something (POST) is sent, its button
+// shows "Please wait…" and further clicks are ignored, so slow actions (identity checks, payments, Run Now)
+// cannot be sent twice. The button is not disabled, so its own name/value is still sent with the form.
+document.querySelectorAll('form[method="post"]:not([data-no-busy])').forEach((form) => {
+  form.addEventListener("submit", (event) => {
+    if (form.dataset.sending === "yes") {
+      event.preventDefault(); // already on its way
+      return;
+    }
+    form.dataset.sending = "yes";
+    const button = event.submitter || form.querySelector('button[type="submit"], button:not([type])');
+    if (button) {
+      button.setAttribute("aria-busy", "true");
+      button.dataset.label = button.innerHTML;
+      button.textContent = "Please wait…";
+    }
+  });
+});
+
+// Coming back with the browser's Back button can show the page as it was left: make its forms usable again.
+window.addEventListener("pageshow", () => {
+  document.querySelectorAll('form[data-sending="yes"]').forEach((form) => {
+    form.dataset.sending = "";
+    form.querySelectorAll('[aria-busy="true"]').forEach((button) => {
+      button.removeAttribute("aria-busy");
+      if (button.dataset.label) button.innerHTML = button.dataset.label;
+    });
+  });
+});
+
+// "Go back" buttons (error pages)
+document.querySelectorAll("[data-go-back]").forEach((button) => {
+  button.addEventListener("click", () => (history.length > 1 ? history.back() : (window.location.href = "/")));
+});

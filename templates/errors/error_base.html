@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load static %}
+{% comment %}
+  Error pages (scope §6 "All UI states": error states). Kept simple on purpose: no database queries and
+  no signed-in details, so they still work when the database or the session is the problem.
+{% endcomment %}
+
+{% block body_class %}error-page{% endblock %}
+{% block messages %}{% endblock %}
+
+{% block content %}
+<section class="error-card" aria-labelledby="error-title">
+  <img class="error-card__logo" src="{% static 'img/logo-mark-dark.svg' %}" alt="" width="48" height="48">
+  <p class="error-card__code">{% block code %}{% endblock %}</p>
+  <h1 class="error-card__title" id="error-title">{% block heading %}{% endblock %}</h1>
+  <p class="error-card__text">{% block text %}{% endblock %}</p>
+  {% block extra %}{% endblock %}
+  <div class="error-card__actions">
+    <a class="btn btn--primary" href="/">Go to PaySplit</a>
+    <button class="btn btn--outline" type="button" data-go-back>Go back</button>
+  </div>
+</section>
+{% endblock %}

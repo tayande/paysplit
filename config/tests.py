@@ -140,3 +140,40 @@ class RateLimitTests(TestCase):
         from django.conf import settings
 
         self.assertEqual(settings.CACHES["default"]["BACKEND"], "django.core.cache.backends.db.DatabaseCache")
+
+
+class ErrorPageTests(TestCase):
+    """Branded error pages that never show internal details (scope §6 "All UI states")."""
+
+    def test_404_page(self):
+        response = self.client.get("/this-page-does-not-exist/")
+        self.assertContains(response, "We couldn't find that page", status_code=404)
+        self.assertContains(response, "Go to PaySplit", status_code=404)
+
+    def test_500_page_shows_only_the_request_id(self):
+        from django.test import RequestFactory
+
+        from config import logging as app_logging
+        from config.views import server_error
+
+        token = app_logging._request_id.set("abc123def4567890")
+        try:
+            response = server_error(RequestFactory().get("/"))
+        finally:
+            app_logging._request_id.reset(token)
+        self.assertEqual(response.status_code, 500)
+        content = response.content.decode()
+        self.assertIn("Something went wrong on our side", content)
+        self.assertIn("abc123def4567890", content)
+        self.assertNotIn("Traceback", content)
+
+    def test_expired_session_page(self):
+        from django.test import Client
+
+        response = Client(enforce_csrf_checks=True).post(reverse("accounts:login"), {"email": "a@b.co", "password": "x"})
+        self.assertContains(response, "Your session expired", status_code=403)
+
+    def test_500_handler_is_wired(self):
+        from config import urls
+
+        self.assertEqual(urls.handler500, "config.views.server_error")

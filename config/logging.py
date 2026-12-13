@@ -43,6 +43,11 @@ _PERSONAL = [
 ]
 
 
+def current_request_id():
+    """The id of the request being handled now ("" outside a request), e.g. for the error page."""
+    return _request_id.get()
+
+
 def mask(text):
     """Hide secrets and personal data in a piece of text (used on every log message)."""
     for pattern, replacement in _SECRETS + _PERSONAL:
