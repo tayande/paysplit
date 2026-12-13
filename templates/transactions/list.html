@@ -1,8 +1,9 @@
 {% extends "app_base.html" %}
 {% load money humanize %}
 {% comment %}
-  Transactions: every movement in or out of the salary account, with status, direction and date filters,
-  a receipt per row and a CSV statement of the filtered list.
+  Transactions: every movement in or out of the salary account, with status, direction, date, type and
+  wallet/beneficiary filters (PRD FR-22), a receipt per row, a CSV statement of the filtered list and a
+  PDF statement of the chosen period (FR-23).
 {% endcomment %}
 
 {% block title %}Transactions{% endblock %}
@@ -21,7 +22,8 @@
       </nav>
     </div>
     <div class="page__actions">
-      <a class="btn-add" href="{% url 'transactions:statement' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">{% include "partials/icons/export.html" with size=16 %}Download CSV statement</a>
+      <a class="btn-outline" href="{% url 'transactions:statement' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">{% include "partials/icons/export.html" with size=16 %}Download CSV</a>
+      <a class="btn-add" href="{% url 'transactions:statement_pdf' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">{% include "partials/icons/export.html" with size=16 %}PDF statement</a>
     </div>
   </div>
 
@@ -41,10 +43,23 @@
           <label class="date-box"><span>To</span><input type="date" name="to" value="{{ filters.end|date:'Y-m-d' }}"></label>
           <div class="select select--small">
             <label class="visually-hidden" for="direction">Direction</label>
-            <select name="direction" id="direction">
+            <select name="direction" id="direction" data-auto-submit>
               <option value="all" {% if filters.direction == "all" %}selected{% endif %}>In and out</option>
               <option value="in" {% if filters.direction == "in" %}selected{% endif %}>Money in</option>
               <option value="out" {% if filters.direction == "out" %}selected{% endif %}>Money out</option>
+            </select>
+          </div>
+          <div class="select select--small">
+            <label class="visually-hidden" for="type">Type</label>
+            <select name="type" id="type" data-auto-submit>
+              {% for value, label in type_filters %}<option value="{{ value }}" {% if extra.type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="select select--small">
+            <label class="visually-hidden" for="destination">Wallet or beneficiary</label>
+            <select name="destination" id="destination" data-auto-submit>
+              <option value="">All wallets and beneficiaries</option>
+              {% for group, options in destination_groups %}{% if options %}<optgroup label="{{ group }}">{% for value, label in options %}<option value="{{ value }}" {% if extra.destination == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}
             </select>
           </div>
           <div class="segmented" role="group" aria-label="Filter by status">
@@ -60,8 +75,9 @@
           <thead>
             <tr>
               <th scope="col">Reference</th>
-              <th scope="col">Description</th>
               <th scope="col">Type</th>
+              <th scope="col">From</th>
+              <th scope="col">To</th>
               <th scope="col">Date</th>
               <th scope="col">Status</th>
               <th scope="col">Amount</th>
@@ -72,15 +88,16 @@
             {% for row in rows %}
               <tr>
                 <td>{{ row.reference }}</td>
-                <td>{{ row.description }}</td>
                 <td><span class="chip">{{ row.kind }}</span></td>
-                <td>{{ row.date|date:"M j, Y" }} | {{ row.date|date:"g:iA" }}</td>
+                <td>{{ row.source|default:"-" }}</td>
+                <td>{{ row.destination|default:"-" }}</td>
+                <td>{{ row.date|date:"M j, Y" }}<br><span class="muted-time">{{ row.date|date:"g:i A" }}</span></td>
                 <td>{% include "transactions/status_badge.html" with status=row.status label=row.status_label %}</td>
                 <td class="amount {% if row.amount_kobo > 0 %}amount--in{% endif %}">{% if row.amount_kobo > 0 %}+{{ row.amount_kobo|naira }}{% else %}-{{ row.amount_kobo|naira|slice:"1:" }}{% endif %}</td>
                 <td class="data-table__right"><a class="table-link" href="{% url 'transactions:receipt' row.reference %}">Receipt</a></td>
               </tr>
             {% empty %}
-              <tr><td class="data-table__empty" colspan="7">{% if request.GET %}No transactions match these filters.{% else %}No transactions yet. Your salary and every split will show here.{% endif %}</td></tr>
+              <tr><td class="data-table__empty" colspan="8">{% if request.GET %}No transactions match these filters.{% else %}No transactions yet. Your salary and every split will show here.{% endif %}</td></tr>
             {% endfor %}
           </tbody>
         </table>

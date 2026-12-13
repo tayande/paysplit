@@ -1921,3 +1921,4 @@ button[aria-busy="true"], .is-busy { cursor: progress; opacity: .75; }
 @media (max-width: 700px) { .payday-strip { margin: 0 16px 16px; } }
 .receipt__rows.detail-rows { margin-top: 0; border-top: 0; }
 .receipt__rows.detail-rows div:last-child { border-bottom: 0; }
+.muted-time { font-size: 13px; color: #646B80; }
