@@ -18,9 +18,11 @@
   --blue-850: #0F324A;
   --blue-600: #2986C4;
   /* Accessibility (scope §6, WCAG 2.2 AA): the Figma blue #33A7F5 is only 2.6:1 on white, too light for
-     text. --blue-500 (links, blue buttons, focus outlines) is a deeper shade at 5.4:1; the Figma blue
-     stays as --brand-blue for decoration only (dots, charts, underlines, borders, dark backgrounds). */
-  --blue-500: #0B6FB0;
+     text. --blue-500 (links, blue buttons, focus outlines) is the same blue made just dark enough to pass
+     4.5:1 on our light backgrounds; the Figma blue stays as --brand-blue for decoration (dots, charts,
+     underlines, borders, dark backgrounds). Greens follow the same rule: #0D811E for small text, the
+     Figma green #0F9523 where text is large. */
+  --blue-500: #0973BB;
   --brand-blue: #33A7F5;
   --blue-100: #D6EDFD;
   --blue-50: #EBF6FE;
@@ -626,7 +628,7 @@ a { color: inherit; }
 .profile-pop__number { margin: 4px 0 0; font-family: "DM Sans", var(--font); font-size: 28px; font-weight: 500; color: var(--black); }
 .profile-pop__value { margin: 2px 0 0; font-family: "DM Sans", var(--font); font-size: 16px; font-weight: 500; color: var(--black); }
 .profile-pop__copy { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; color: #0F9523; cursor: pointer; }
-.profile-pop__copied { margin: 8px 0 0; font-size: 13px; color: #0B7A1C; }
+.profile-pop__copied { margin: 8px 0 0; font-size: 13px; color: #0D811E; }
 .profile-pop__copied:empty { display: none; }
 .profile-pop__note { margin: 0; font-size: 14px; line-height: 20px; color: var(--ui-600); }
 .profile-pop__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; padding: 24px; }
@@ -861,10 +863,10 @@ a { color: inherit; }
   color: var(--black);
 }
 .badge { display: inline-flex; align-items: center; height: 25px; padding: 0 6px; border-radius: 13px; font-size: 12px; }
-.badge--success { background: #EEF5F0; color: #2E7D3E; }
-.badge--info { background: #EAF4FD; color: #0B6FB0; }
+.badge--success { background: #EEF5F0; color: #447A50; }
+.badge--info { background: #EAF4FD; color: #0973BB; }
 .amount { font-weight: 500; }
-.amount--in { color: #0B7A1C; }
+.amount--in { color: #0D811E; }
 .amount--out { color: var(--blue-500); }
 .row-link { display: grid; place-items: center; width: 24px; height: 24px; color: #171918; }
 
@@ -1211,7 +1213,7 @@ a.sheet__btn { display: grid; place-items: center; text-decoration: none; }
 
 /* ----- Salary account page (not in Figma; built from the Account Details card on "Profile & Setting") ----- */
 .salary-status { display: inline-flex; align-items: center; height: 25px; padding: 0 8px; border-radius: 13px; font-size: 12px; }
-.salary-status--active { background: #EEF5F0; color: #2E7D3E; }
+.salary-status--active { background: #EEF5F0; color: #447A50; }
 .salary-status--pending { background: #FFF6E5; color: #B54708; }
 .salary-status--failed { background: #FEF3F2; color: #B42318; }
 .salary-note { margin: 12px 0 0; font-size: 14px; line-height: 20px; color: var(--ui-600); }
@@ -1319,7 +1321,7 @@ a.sheet__btn { display: grid; place-items: center; text-decoration: none; }
 .alloc-card__figures { display: flex; gap: 28px; margin: 6px 0 0; }
 .alloc-card__figures dt { font-size: 12px; color: #555653; }
 .alloc-card__figures dd { margin: 4px 0 0; font-size: 18px; font-weight: 500; color: #171918; }
-.alloc-card__figures dd.is-green { color: #0B7A1C; }
+.alloc-card__figures dd.is-green { color: #0D811E; }
 .alloc-card__progress-row { display: flex; justify-content: space-between; gap: 16px; margin-top: 38px; font-size: 14px; color: #696969; }
 .alloc-card__progress-row p { margin: 0; }
 .alloc-card__progress-row strong { font-weight: 500; color: #121212; }
@@ -1438,7 +1440,7 @@ button.btn-add { border: 0; font: inherit; font-size: 14px; cursor: pointer; }
 .receipt__head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .receipt__label { margin: 0; font-size: 14px; color: #555653; }
 .receipt__amount { margin: 28px 0 0; font-size: 32px; font-weight: 500; text-align: center; color: #171918; }
-.receipt__amount.amount--in { color: #0B7A1C; }
+.receipt__amount.amount--in { color: #0F9523; } /* 32px text: the Figma green passes the 3:1 large-text rule */
 .receipt__status { margin: 8px 0 0; text-align: center; }
 .receipt__rows { margin: 24px 0 0; border-top: 1px dashed #D0D5DD; }
 .receipt__rows div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid #F2F4F7; font-size: 14px; }
@@ -1663,7 +1665,7 @@ button.sheet__close { border: 0; background: none; cursor: pointer; }
 .metric-card__foot--pill { align-items: center; }
 .pill { display: inline-flex; align-items: center; height: 25px; padding: 0 8px; border-radius: 12.5px; font-size: 12px; }
 .pill--red { background: #F7EDED; color: #AF4B4B; }
-.pill--green { background: #EEF5F0; color: #2E7D3E; }
+.pill--green { background: #EEF5F0; color: #447A50; }
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 15px; color: var(--black); }
 .empty-state strong { font-size: 20px; font-weight: 500; }
 .dash__activity .data-table__empty { height: 140px; }
@@ -1758,12 +1760,12 @@ button.sheet__close { border: 0; background: none; cursor: pointer; }
 .person strong { font-weight: 500; color: #171918; }
 .person small { font-size: 12px; color: #646B80; }
 .kyc-status { font-weight: 500; }
-.kyc-status--ok { color: #0B7A1C; }
+.kyc-status--ok { color: #0D811E; }
 .kyc-status--wait { color: #B54708; }
 .kyc-status--none { color: #646B80; }
 .pay-btn { display: inline-flex !important; width: auto !important; height: 32px !important; padding: 0 12px; border-radius: 8px !important; background: var(--blue-500); color: var(--white) !important; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
 .pay-btn:hover { background: var(--blue-600, #0b5cc0) !important; }
-.paid-label { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 8px; background: #EEF5F0; color: #0B7A1C; font-size: 13px; font-weight: 500; }
+.paid-label { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 8px; background: #EEF5F0; color: #0D811E; font-size: 13px; font-weight: 500; }
 .data-table--users td { white-space: nowrap; }
 .amount--danger { color: #C65948; }
 .row-icon { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 8px; border-radius: 50%; background: #F2F4F7; vertical-align: middle; }
