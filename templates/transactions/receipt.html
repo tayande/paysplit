@@ -1,6 +1,10 @@
 {% extends "app_base.html" %}
 {% load money %}
-{% comment %}A receipt for one transaction. "Print or save as PDF" uses the browser's print, with a print-only layout.{% endcomment %}
+{% comment %}
+  A receipt for one transaction (PRD FR-23): reference, amount, date, source, destination, status, the payment
+  provider reference and fee where there is one, and the split rule and run behind it. "Download PDF" is made
+  on the server; "Print" uses the browser's print layout.
+{% endcomment %}
 
 {% block title %}Receipt {{ row.reference }}{% endblock %}
 {% block nav_transactions %}is-active{% endblock %}
@@ -18,7 +22,8 @@
       </nav>
     </div>
     <div class="page__actions">
-      <button class="btn-add" type="button" data-print>Print or save as PDF</button>
+      <button class="btn-outline" type="button" data-print>Print</button>
+      <a class="btn-add" href="{% url 'transactions:receipt_pdf' row.reference %}">Download PDF</a>
     </div>
   </div>
 
@@ -32,13 +37,14 @@
     <dl class="receipt__rows">
       <div><dt>Type</dt><dd>{{ row.kind }}</dd></div>
       <div><dt>Description</dt><dd>{{ row.description }}</dd></div>
-      {% if row.item.beneficiary %}
-        <div><dt>Recipient</dt><dd>{{ row.item.beneficiary.account_name }}</dd></div>
-        <div><dt>Bank</dt><dd>{{ row.item.beneficiary.bank_name }} {{ row.item.beneficiary.masked_account_number }}</dd></div>
-      {% elif row.item.wallet %}
-        <div><dt>Wallet</dt><dd>{{ row.item.wallet.name }}</dd></div>
-      {% endif %}
-      {% if row.item.reason %}<div><dt>Note</dt><dd>{{ row.item.reason }}</dd></div>{% endif %}
+      <div><dt>From</dt><dd>{{ row.source|default:"-" }}</dd></div>
+      <div><dt>To</dt><dd>{{ row.destination|default:"-" }}</dd></div>
+      {% if row.provider_reference %}<div><dt>Payment provider reference</dt><dd>{{ row.provider_reference }}</dd></div>{% endif %}
+      {% if row.fee_kobo is not None %}<div><dt>Fee</dt><dd>{{ row.fee_kobo|naira }}</dd></div>{% endif %}
+      {% if row.item.rule %}<div><dt>Split rule</dt><dd><a class="table-link" href="{% url 'splits:rule_detail' row.item.rule.pk %}">{{ row.item.rule.name }}</a></dd></div>{% endif %}
+      {% if row.item %}<div><dt>Split run</dt><dd><a class="table-link" href="{% url "splits:execution" row.item.execution.pk %}">{{ row.item.execution.get_trigger_display }} split of {{ row.item.execution.created_at|date:"M j, Y" }}</a></dd></div>{% endif %}
+      {% if row.item.reason %}<div><dt>{% if row.status == "failed" %}Reason it failed{% else %}Note{% endif %}</dt><dd>{{ row.item.reason }}</dd></div>{% endif %}
+      {% if row.status == "pending" %}<div><dt>Status</dt><dd>Waiting for the bank to confirm. Use "Check payouts" on the dashboard to update it.</dd></div>{% endif %}
       <div><dt>Date</dt><dd>{{ row.date|date:"M j, Y" }} at {{ row.date|date:"g:i A" }}</dd></div>
       <div><dt>Reference</dt><dd>{{ row.reference }}</dd></div>
       <div><dt>Account</dt><dd>{{ request.user.get_full_name }}, PaySplit salary account</dd></div>
