@@ -7,6 +7,7 @@ from django.views.decorators.http import require_POST
 
 from audit.models import AuditLog
 from audit.services import record
+from config.ratelimit import limit_posts
 from notifications import services as notifications
 
 from . import services
@@ -32,6 +33,8 @@ def _wait_text(seconds):
     return f"{seconds} seconds"
 
 
+@limit_posts("signup", limit=5, window_seconds=60 * 60,
+             message="Too many sign-ups from this connection. Please wait an hour and try again.")
 def signup_view(request):
     if request.user.is_authenticated:
         return redirect("dashboard:home")

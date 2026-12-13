@@ -1,0 +1,11 @@
+{% extends "accounts/modal_base.html" %}
+{% comment %}Shown when a sensitive form was sent too many times from one place (scope §6 rate limiting).{% endcomment %}
+
+{% block title %}Too many attempts{% endblock %}
+
+{% block modal_content %}
+{% include "partials/modal_header.html" with title="Too many attempts" subtitle=message %}
+<div class="modal__actions">
+  <a class="btn btn--modal btn--primary btn--block" href="{% url 'landing' %}">Back to PaySplit</a>
+</div>
+{% endblock %}

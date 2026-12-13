@@ -97,3 +97,46 @@ class SentryPrivacyTests(SimpleTestCase):
         with override_settings(SENTRY_DSN=""):
             with self.assertRaisesMessage(CommandError, "SENTRY_DSN is not set"):
                 call_command("sentry_test")
+
+
+class RateLimitTests(TestCase):
+    """Sign-up and forgot password are limited per connection, with counts kept in the shared cache (scope §6)."""
+
+    def test_signup_is_refused_after_5_attempts_an_hour(self):
+        for _ in range(5):
+            response = self.client.post(reverse("accounts:signup"), {"email": "not-an-email"})
+            self.assertEqual(response.status_code, 200)  # the form's own errors, not the limit
+        response = self.client.post(reverse("accounts:signup"), {"email": "not-an-email"})
+        self.assertEqual(response.status_code, 429)
+        self.assertContains(response, "Too many sign-ups", status_code=429)
+        self.assertEqual(self.client.get(reverse("accounts:signup")).status_code, 200)  # viewing is never limited
+
+    def test_password_reset_is_refused_after_5_requests_an_hour(self):
+        for _ in range(5):
+            self.client.post(reverse("accounts:password_reset"), {"email": "someone@example.com"})
+        response = self.client.post(reverse("accounts:password_reset"), {"email": "someone@example.com"})
+        self.assertContains(response, "Too many password reset requests", status_code=429)
+
+    def test_staff_reset_has_the_same_limit(self):
+        for _ in range(5):
+            self.client.post(reverse("staff:password_reset"), {"email": "x@example.com"})
+        self.assertEqual(self.client.post(reverse("staff:password_reset"), {"email": "x@example.com"}).status_code, 429)
+
+    def test_limits_are_per_connection(self):
+        for _ in range(6):
+            self.client.post(reverse("accounts:signup"), {"email": "x"}, REMOTE_ADDR="10.0.0.1")
+        response = self.client.post(reverse("accounts:signup"), {"email": "x"}, REMOTE_ADDR="10.0.0.2")
+        self.assertEqual(response.status_code, 200)
+
+    def test_render_proxy_address_is_used(self):
+        from django.test import RequestFactory
+
+        from config.ratelimit import client_ip
+
+        request = RequestFactory().get("/", HTTP_X_FORWARDED_FOR="1.2.3.4, 41.58.10.20", REMOTE_ADDR="10.0.0.9")
+        self.assertEqual(client_ip(request), "41.58.10.20")  # the address Render's proxy saw, not a faked one
+
+    def test_counts_live_in_the_shared_database_cache(self):
+        from django.conf import settings
+
+        self.assertEqual(settings.CACHES["default"]["BACKEND"], "django.core.cache.backends.db.DatabaseCache")
