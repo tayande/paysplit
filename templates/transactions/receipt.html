@@ -44,7 +44,7 @@
       {% if row.item.rule %}<div><dt>Split rule</dt><dd><a class="table-link" href="{% url 'splits:rule_detail' row.item.rule.pk %}">{{ row.item.rule.name }}</a></dd></div>{% endif %}
       {% if row.item %}<div><dt>Split run</dt><dd><a class="table-link" href="{% url "splits:execution" row.item.execution.pk %}">{{ row.item.execution.get_trigger_display }} split of {{ row.item.execution.created_at|date:"M j, Y" }}</a></dd></div>{% endif %}
       {% if row.item.reason %}<div><dt>{% if row.status == "failed" %}Reason it failed{% else %}Note{% endif %}</dt><dd>{{ row.item.reason }}</dd></div>{% endif %}
-      {% if row.status == "pending" %}<div><dt>Status</dt><dd>Waiting for the bank to confirm. Use "Check payouts" on the dashboard to update it.</dd></div>{% endif %}
+      {% if row.status == "pending" %}<div><dt>Status</dt><dd>Waiting for the bank to confirm. Use "Check payouts" on the split run to update it.</dd></div>{% endif %}
       <div><dt>Date</dt><dd>{{ row.date|date:"M j, Y" }} at {{ row.date|date:"g:i A" }}</dd></div>
       <div><dt>Reference</dt><dd>{{ row.reference }}</dd></div>
       <div><dt>Account</dt><dd>{{ request.user.get_full_name }}, PaySplit salary account</dd></div>
