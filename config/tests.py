@@ -177,3 +177,31 @@ class ErrorPageTests(TestCase):
         from config import urls
 
         self.assertEqual(urls.handler500, "config.views.server_error")
+
+
+class ApiDocumentationTests(TestCase):
+    """Scope: "the API documented (OpenAPI)". The document is served, and every path in it really exists."""
+
+    def test_openapi_document_is_served(self):
+        response = self.client.get("/api/openapi.yaml")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("openapi: 3.1.0", b"".join(response.streaming_content).decode())
+
+    def test_docs_page(self):
+        self.assertContains(self.client.get("/api/docs/"), "/api/openapi.yaml")
+
+    def test_every_documented_path_exists(self):
+        import re
+
+        from django.urls import Resolver404, resolve
+
+        from config.views import OPENAPI_FILE
+
+        paths = re.findall(r"^  (/\S*):$", OPENAPI_FILE.read_text(), flags=re.MULTILINE)
+        self.assertGreaterEqual(len(paths), 8)
+        for path in paths:
+            with self.subTest(path=path):
+                try:
+                    resolve(path.replace("{reference}", "SAL-1"))
+                except Resolver404:
+                    self.fail(f"{path} is in the OpenAPI document but not in the URLs")

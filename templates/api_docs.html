@@ -1,0 +1,28 @@
+{% load static %}<!DOCTYPE html>
+{% comment %}
+  The OpenAPI document (docs/openapi.yaml) shown with Swagger UI, loaded from the jsDelivr CDN at a fixed
+  version. Read-only: "Try it out" is switched off so nobody sends requests from this page.
+{% endcomment %}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PaySplit API documentation</title>
+  <link rel="icon" href="{% static 'img/logo-mark.svg' %}">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css">
+  <style>body { margin: 0; } .swagger-ui .topbar { display: none; }</style>
+</head>
+<body>
+  <main id="swagger-ui"></main>
+  <noscript><p>This page needs JavaScript. The plain document is at <a href="{% url 'openapi' %}">{% url 'openapi' %}</a>.</p></noscript>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui-bundle.js"></script>
+  <script>
+    window.ui = SwaggerUIBundle({
+      url: "{% url 'openapi' %}",
+      dom_id: "#swagger-ui",
+      supportedSubmitMethods: [],
+      deepLinking: true,
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,451 @@
+openapi: 3.1.0
+info:
+  title: PaySplit HTTP API
+  version: "1.0.0"
+  summary: The machine-readable endpoints of PaySplit, the automatic salary-splitting app.
+  description: |
+    PaySplit is a server-rendered web app: people use it through HTML pages and forms, which are not
+    listed here. This document describes the endpoints that return data instead of a page, and the
+    endpoints other systems call:
+
+    - **Downloads** for the signed-in user: CSV and PDF statements, PDF receipts and a JSON data export.
+    - **Account-name lookup**, called by the Add beneficiary form as the user types.
+    - **Integration endpoints**: the HePaid webhook, the hourly scheduled-jobs call and the health check.
+
+    **Money:** amounts in PaySplit are stored as whole kobo (integers). Downloads show naira with two
+    decimals, calculated with whole-number arithmetic.
+
+    **Authentication:**
+    - Signed-in endpoints use Django's session cookie (`sessionid`), set by signing in at `/accounts/login/`.
+      A request without a session is redirected (302) to the sign-in page.
+    - Every lookup is limited to the signed-in user's own data: another user's reference returns 404.
+    - The jobs endpoint uses a shared secret; the webhook uses HePaid's signature header.
+  contact:
+    name: PaySplit (Talent Nation Full Stack assessment)
+    url: https://github.com/tayande/paysplit
+servers:
+  - url: https://paysplit-fv4p.onrender.com
+    description: Live (sandbox mode, no real money)
+  - url: http://127.0.0.1:8000
+    description: Local development
+
+tags:
+  - name: Transactions
+    description: Statements and receipts (PRD FR-22, FR-23).
+  - name: Profile
+    description: The user's own data (scope, data and privacy).
+  - name: Destinations
+    description: Beneficiary account-name lookup (PRD FR-12).
+  - name: Integrations
+    description: Called by other systems, not by people.
+
+paths:
+  /transactions/statement.csv:
+    get:
+      tags: [Transactions]
+      operationId: downloadStatementCsv
+      summary: Download a CSV statement
+      description: |
+        Every transaction of the signed-in user's salary account that matches the filters, on all pages, as a
+        spreadsheet. The filters are the same as the Transactions page. Cells that a spreadsheet could run as a
+        formula (starting with `=`, `+`, `-` or `@`) are prefixed with `'`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/status"
+        - $ref: "#/components/parameters/direction"
+        - $ref: "#/components/parameters/from"
+        - $ref: "#/components/parameters/to"
+        - $ref: "#/components/parameters/q"
+        - $ref: "#/components/parameters/type"
+        - $ref: "#/components/parameters/destination"
+      responses:
+        "200":
+          description: The statement as a CSV file download.
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+              example: attachment; filename="paysplit-statement-2026-12-13.csv"
+          content:
+            text/csv:
+              schema: { type: string }
+              example: |
+                Date,Reference,Type,Description,From,To,Status,Money in (NGN),Money out (NGN)
+                2026-12-12 11:27,SAL-cr_1,Salary received,Salary received from TALENT NATION LTD,TALENT NATION LTD,Salary account ****7846,Success,400000.00,
+                2026-12-12 11:27,SPL-2-1,Payout to beneficiary,Split to Funke Adebayo,Salary account ****7846,Funke Adebayo (Zenith Bank PLC *****4857),Success,,50000.00
+        "302":
+          $ref: "#/components/responses/SignInRequired"
+
+  /transactions/statement.pdf:
+    get:
+      tags: [Transactions]
+      operationId: downloadStatementPdf
+      summary: Download a PDF account statement
+      description: |
+        An account statement for the chosen period: the account holder and salary account, the period, the
+        opening balance (everything before the period), money in, money out, the closing balance and every
+        transaction in the period. Closing balance = opening balance + money in - money out.
+        Only the period (`from`, `to`) applies, so the totals always reconcile.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/from"
+        - $ref: "#/components/parameters/to"
+      responses:
+        "200":
+          description: The statement as a PDF file download (built on the server; not cached).
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+              example: attachment; filename="paysplit-statement-2026-12-13.pdf"
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "302":
+          $ref: "#/components/responses/SignInRequired"
+
+  /transactions/{reference}/receipt.pdf:
+    get:
+      tags: [Transactions]
+      operationId: downloadReceiptPdf
+      summary: Download a PDF receipt for one transaction
+      description: |
+        Reference, type, status, amount, date, from, to, description, the payment provider reference and fee
+        where known, the split rule and split run behind it, and the reason a payout failed.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: reference
+          in: path
+          required: true
+          description: The transaction's ledger reference (SAL- salary, SPL- split, MOV- move from a wallet).
+          schema: { type: string }
+          example: SPL-2-1
+      responses:
+        "200":
+          description: The receipt as a PDF file download.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "302":
+          $ref: "#/components/responses/SignInRequired"
+        "404":
+          description: No transaction with this reference on the signed-in user's account.
+
+  /profile/export/:
+    get:
+      tags: [Profile]
+      operationId: exportMyData
+      summary: Download my data as JSON
+      description: |
+        The signed-in user's own data. Beneficiary account numbers are masked; passwords and full BVN/NIN
+        are never stored, so they are not included. Each download is written to the audit log.
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The user's data as a JSON file download (not cached).
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+              example: attachment; filename="paysplit-my-data-2026-12-13.json"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DataExport" }
+        "302":
+          $ref: "#/components/responses/SignInRequired"
+
+  /destinations/beneficiaries/lookup/:
+    get:
+      tags: [Destinations]
+      operationId: lookUpAccountName
+      summary: Look up a bank account's name
+      description: |
+        Asks HePaid for the name on a Nigerian bank account, so the user can confirm it before saving a
+        beneficiary. The name is checked again on the server when the beneficiary is saved.
+        Limited to 20 lookups per user per minute, because each call reaches the bank network.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: bank_code
+          in: query
+          required: true
+          description: The bank's code from HePaid's bank list.
+          schema: { type: string }
+          example: "057"
+        - name: account_number
+          in: query
+          required: true
+          description: The 10-digit NUBAN account number.
+          schema: { type: string, pattern: "^[0-9]{10}$" }
+          example: "1029384857"
+      responses:
+        "200":
+          description: The lookup ran. `ok` says whether an account was found.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LookupResult" }
+              examples:
+                found:
+                  value: { ok: true, account_name: FUNKE ADEBAYO }
+                notFound:
+                  value: { ok: false, error: No account matches this bank and account number. }
+        "302":
+          $ref: "#/components/responses/SignInRequired"
+        "400":
+          description: Missing bank or not exactly 10 digits.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LookupResult" }
+              example: { ok: false, error: Choose a bank and enter 10 digits. }
+        "429":
+          description: More than 20 lookups in a minute.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LookupResult" }
+              example: { ok: false, error: Too many checks. Please wait a minute. }
+        "503":
+          description: HePaid could not be reached.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LookupResult" }
+              example: { ok: false, error: We could not check this account right now. }
+
+  /payments/webhooks/hepaid/:
+    post:
+      tags: [Integrations]
+      operationId: receiveHepaidWebhook
+      summary: Receive a HePaid event
+      description: |
+        HePaid calls this when a salary account is credited or a transfer changes status. The signature is
+        checked first, and each event id is handled once (repeats return `duplicate: true`).
+        PaySplit never trusts the webhook's amounts: for `virtual_account.credited` it syncs the account from
+        HePaid's API, and for `transfer.*` it asks HePaid for the transfer's status before recording it.
+        The hourly job does the same checks, so nothing is lost if a webhook never arrives.
+      security:
+        - hepaidSignature: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HepaidEvent" }
+            examples:
+              credited:
+                value:
+                  id: evt_123
+                  type: virtual_account.credited
+                  data: { virtualAccount: { reference: PS-ACC-7F3A } }
+              transfer:
+                value:
+                  id: evt_124
+                  type: transfer.successful
+                  data: { transfer: { reference: SPL-2-1 } }
+      responses:
+        "200":
+          description: Event accepted (or already handled).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookAck" }
+              examples:
+                handled: { value: { ok: true } }
+                duplicate: { value: { ok: true, duplicate: true } }
+        "400":
+          description: Missing, old (over 5 minutes) or wrong signature, or a body that is not JSON.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookAck" }
+              example: { ok: false }
+        "503":
+          description: HePaid's API could not be reached while syncing; the event is forgotten so HePaid's retry is processed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookAck" }
+              example: { ok: false }
+
+  /notifications/jobs/run/:
+    post:
+      tags: [Integrations]
+      operationId: runScheduledJobs
+      summary: Run the scheduled jobs
+      description: |
+        Called every hour by a GitHub Actions workflow. In order: reconcile every salary account with HePaid,
+        check payouts waiting for the bank, run the reconciliation checks, send upcoming-split reminders and
+        monthly summaries. Every step is safe to repeat.
+      security:
+        - jobsSecret: []
+      responses:
+        "200":
+          description: The jobs ran; the counts say what each step did.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobsResult" }
+        "403":
+          description: Missing or wrong secret, or no secret configured. Nothing runs.
+          content:
+            application/json:
+              example: { ok: false }
+
+  /health/:
+    get:
+      tags: [Integrations]
+      operationId: healthCheck
+      summary: Health check
+      description: Used by Render and uptime monitors. Returns only "ok" or "error"; no versions, settings or data.
+      security: []
+      responses:
+        "200":
+          description: The app and its database are working.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+              example: { status: ok, database: ok }
+        "503":
+          description: The database cannot be reached.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+              example: { status: error, database: error }
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: sessionid
+      description: Django session cookie, set by signing in at /accounts/login/.
+    jobsSecret:
+      type: http
+      scheme: bearer
+      description: "`Authorization: Bearer <JOBS_SECRET>`, the shared secret set on the server and in the GitHub Actions secrets."
+    hepaidSignature:
+      type: apiKey
+      in: header
+      name: HePaid-Signature
+      description: |
+        `t=<unix seconds>,v1=<hex>`: an HMAC-SHA256 of `<t>.<raw body>` made with the webhook endpoint's
+        `whsec_` secret. Refused when it does not match or is older than 5 minutes.
+
+  parameters:
+    status:
+      name: status
+      in: query
+      description: Payout status. Only beneficiary payouts can be pending or failed; everything else is success.
+      schema: { type: string, enum: [all, success, pending, failed], default: all }
+    direction:
+      name: direction
+      in: query
+      description: Money into or out of the salary account.
+      schema: { type: string, enum: [all, in, out], default: all }
+    from:
+      name: from
+      in: query
+      description: First day of the period (inclusive), Africa/Lagos time.
+      schema: { type: string, format: date }
+      example: "2026-12-01"
+    to:
+      name: to
+      in: query
+      description: Last day of the period (inclusive), Africa/Lagos time.
+      schema: { type: string, format: date }
+      example: "2026-12-31"
+    q:
+      name: q
+      in: query
+      description: Words to find in the reference or description.
+      schema: { type: string }
+    type:
+      name: type
+      in: query
+      description: Transaction type.
+      schema: { type: string, enum: [all, salary, wallet, beneficiary, move, returned], default: all }
+    destination:
+      name: destination
+      in: query
+      description: One of the user's own wallets (`wallet-<id>`) or beneficiaries (`beneficiary-<id>`). Anything else is ignored.
+      schema: { type: string, pattern: "^(wallet|beneficiary)-[0-9]+$" }
+      example: wallet-3
+
+  responses:
+    SignInRequired:
+      description: Not signed in. Redirects to the sign-in page, then back.
+      headers:
+        Location:
+          schema: { type: string }
+          example: /accounts/login/?next=/transactions/statement.pdf
+
+  schemas:
+    LookupResult:
+      type: object
+      required: [ok]
+      properties:
+        ok: { type: boolean }
+        account_name: { type: string, description: Present when ok is true. }
+        error: { type: string, description: Present when ok is false; safe to show to the user. }
+
+    HepaidEvent:
+      type: object
+      required: [id, type]
+      properties:
+        id: { type: string, description: Unique event id; each is handled once. }
+        type:
+          type: string
+          description: Event type. PaySplit acts on virtual_account.credited and transfer.* events.
+          examples: [virtual_account.credited, transfer.successful, transfer.failed]
+        data:
+          type: object
+          properties:
+            virtualAccount:
+              type: object
+              properties:
+                reference: { type: string, description: The salary account's reference. }
+            transfer:
+              type: object
+              properties:
+                reference: { type: string, description: The payout reference PaySplit sent, SPL-<run>-<rule>. }
+
+    WebhookAck:
+      type: object
+      required: [ok]
+      properties:
+        ok: { type: boolean }
+        duplicate: { type: boolean, description: True when this event id was already handled. }
+
+    JobsResult:
+      type: object
+      required: [ok]
+      properties:
+        ok: { type: boolean }
+        new_salaries: { type: integer, description: Salary payments found at HePaid and recorded for the first time. }
+        payouts_checked: { type: integer, description: Pending payouts checked with HePaid. }
+        reconciliation:
+          type: object
+          properties:
+            stuck_payouts: { type: integer, description: Payouts pending for over 24 hours (each raises an alert). }
+            unbalanced_transactions: { type: integer, description: Ledger transactions that do not add up to zero. }
+        reminders: { type: integer, description: Upcoming-split reminders sent. }
+        summaries: { type: integer, description: Monthly summaries sent. }
+      example:
+        { ok: true, new_salaries: 0, payouts_checked: 1, reconciliation: { stuck_payouts: 0, unbalanced_transactions: 0 }, reminders: 0, summaries: 0 }
+
+    Health:
+      type: object
+      required: [status, database]
+      properties:
+        status: { type: string, enum: [ok, error] }
+        database: { type: string, enum: [ok, error] }
+
+    DataExport:
+      type: object
+      description: The user's own data. Money is shown as naira text with two decimals; times are ISO 8601.
+      properties:
+        about_this_file: { type: string }
+        exported_at: { type: string, format: date-time }
+        profile: { type: object, description: Name, email, phone, country, verification status, salary details and email preferences. }
+        identity_verifications: { type: array, items: { type: object }, description: ID type, masked ID number, result and date. }
+        salary_account: { type: [object, "null"], description: Bank, account number, name and status. }
+        wallets: { type: array, items: { type: object } }
+        beneficiaries: { type: array, items: { type: object }, description: Account numbers masked. }
+        split_rules: { type: array, items: { type: object } }
+        split_history: { type: array, items: { type: object } }
+        transactions: { type: array, items: { type: object } }
+        notifications: { type: array, items: { type: object } }

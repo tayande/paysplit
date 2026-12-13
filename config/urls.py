@@ -4,6 +4,8 @@ from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import TemplateView
 
+from config import views
+
 urlpatterns = [
     path(
         "",
@@ -25,6 +27,8 @@ urlpatterns = [
     path("health/", include("health.urls")),  # for Render and uptime monitors
     path("staff/", include("staff.urls")),
     path("admin/", admin.site.urls),
+    path("api/openapi.yaml", views.openapi_view, name="openapi"),
+    path("api/docs/", views.api_docs_view, name="api_docs"),
 ]
 # A branded 500 page that shows the request id (404, 403, 400 use the templates of the same name)
 handler500 = "config.views.server_error"
