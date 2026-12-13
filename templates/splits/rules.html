@@ -29,6 +29,8 @@
 
   {% include "partials/messages.html" %}
 
+  {% include "splits/payday_strip.html" %}
+
   <section class="panel">
     <article class="alloc-card">
       {% if summary.baseline %}
@@ -107,7 +109,7 @@
               {% with rule=row.rule %}
               <tr>
                 <td>
-                  {{ rule.name }}
+                  <a class="rule-link" href="{% url 'splits:rule_detail' rule.pk %}">{{ rule.name }}</a>
                   {% if rule.status != "active" %}<span class="chip chip--{{ rule.status }}">{{ rule.get_status_display }}</span>{% endif %}
                   <span class="data-table__muted rule-priority">Priority {{ rule.priority }}</span>
                 </td>
@@ -153,6 +155,7 @@
 
 {% block modal %}
   {% if rule_form %}{% include "splits/rule_form_modal.html" with form=rule_form %}{% endif %}
+  {% if review_rule %}{% include "splits/rule_review_modal.html" %}{% endif %}
   {% if delete_rule %}{% include "splits/rule_delete_modal.html" %}{% endif %}
   {% if run_now %}{% include "splits/run_now_modal.html" %}{% endif %}
 {% endblock %}

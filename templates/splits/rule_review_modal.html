@@ -1,0 +1,37 @@
+{% load money %}
+{% comment %}
+  Review before activating (PRD FR-16): everything the rule will do, and an explicit confirmation.
+  For a new rule the form's answers travel in hidden fields; for an existing draft it posts to its activate URL.
+{% endcomment %}
+<div class="overlay overlay--app">
+  <section class="sheet sheet--narrow" role="dialog" aria-modal="true" aria-labelledby="review-title">
+    <header class="sheet__header sheet__header--subtitle">
+      <h2 class="sheet__title" id="review-title">Review your split rule</h2>
+      <p class="sheet__subtitle">Check where your salary will go before you activate it.</p>
+      <a class="sheet__close" href="{% url 'splits:rules' %}" aria-label="Close">{% include "partials/icon_close.html" %}</a>
+    </header>
+    <form method="post" action="{% if review_rule.pk %}{% url 'splits:rule_activate' review_rule.pk %}{% else %}{% url 'splits:rule_create' %}{% endif %}">
+      {% csrf_token %}
+      {% if review_form %}{% for field in review_form %}{% if field.value != None %}<input type="hidden" name="{{ field.html_name }}" value="{{ field.value }}">{% endif %}{% endfor %}{% endif %}
+      <div class="sheet__body sheet__body--single">
+        <dl class="receipt__rows detail-rows">
+          <div><dt>Rule name</dt><dd>{{ review_rule.name }}</dd></div>
+          <div><dt>Destination</dt><dd>{{ review_rule.destination.name }} ({% if review_rule.wallet %}wallet{% else %}beneficiary, {{ review_rule.beneficiary.bank_name }} {{ review_rule.beneficiary.masked_account_number }}{% endif %})</dd></div>
+          <div><dt>Category</dt><dd>{{ review_rule.destination.get_category_display }}</dd></div>
+          <div><dt>Allocation method</dt><dd>{{ review_rule.get_amount_type_display }}</dd></div>
+          <div><dt>Allocation value</dt><dd>{{ review_rule.method_display }}{% if review_rule.amount_type == "percentage" %} of each salary{% else %} from each salary{% endif %}</dd></div>
+          <div><dt>Priority</dt><dd>{{ review_rule.priority }} (1 runs first)</dd></div>
+        </dl>
+        <p class="field__hint">Once active, this rule runs automatically each time a salary arrives, in priority order. If there isn't enough left for the full amount, it is skipped rather than part-paid.</p>
+      </div>
+      <div class="sheet__actions">
+        {% if review_form %}
+          <button class="sheet__btn sheet__btn--secondary" type="submit" name="action" value="edit">Back to edit</button>
+        {% else %}
+          <a class="sheet__btn sheet__btn--secondary" href="{% url 'splits:rules' %}">Cancel</a>
+        {% endif %}
+        <button class="sheet__btn sheet__btn--primary" type="submit" name="action" value="activate">Confirm and Activate</button>
+      </div>
+    </form>
+  </section>
+</div>

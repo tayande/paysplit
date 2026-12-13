@@ -31,7 +31,9 @@
         </div>
         <dl class="alloc-card__figures">
           <div><dt>Status</dt><dd>{% include "splits/status_badge.html" with status=execution.status label=execution.get_status_display %}</dd></div>
-          <div><dt>Sent to rules</dt><dd>{{ paid|naira }}</dd></div>
+          <div><dt>To wallets</dt><dd>{{ to_wallets|naira }}</dd></div>
+          <div><dt>To beneficiaries</dt><dd>{{ to_beneficiaries|naira }}</dd></div>
+          <div><dt>Remaining salary</dt><dd class="is-green">{{ remaining|naira }}</dd></div>
         </dl>
       </div>
     </article>

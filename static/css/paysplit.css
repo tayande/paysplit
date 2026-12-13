@@ -1909,3 +1909,15 @@ button.btn-action { border: 0; font: inherit; cursor: pointer; }
 /* Loading state: a form that is being sent (static/js/app.js) */
 button[aria-busy="true"], .is-busy { cursor: progress; opacity: .75; }
 .error-card__logo { display: block; margin: 0 auto; }
+
+/* Split Rules: expected salary strip, rule links (PRD FR-08, FR-17) */
+.payday-strip { margin: 8px 36px 16px; padding: 14px 18px; border: 1px solid #D6EDFD; border-radius: 14px; background: #F3F9FF; font-size: 15px; color: #344054; }
+.payday-strip p { margin: 0; }
+.payday-strip--awaited { border-color: #F9DBAF; background: #FFFAEB; color: #93370D; }
+.payday-strip__note { margin-top: 6px !important; font-size: 14px; }
+.rule-link { color: inherit; font-weight: 500; text-decoration: none; }
+.rule-link:hover { color: var(--blue-500); text-decoration: underline; }
+.btn-outline--danger { border-color: #F3C5BE !important; color: #B42318 !important; }
+@media (max-width: 700px) { .payday-strip { margin: 0 16px 16px; } }
+.receipt__rows.detail-rows { margin-top: 0; border-top: 0; }
+.receipt__rows.detail-rows div:last-child { border-bottom: 0; }

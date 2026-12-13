@@ -112,7 +112,7 @@ class EngineTests(SplitTestCase):
         self.receive_salary()
         rent, savings = SplitExecution.objects.get().items.all()
         self.assertEqual((rent.destination_name, rent.status), ("Rent", SplitItem.SUCCESSFUL))
-        self.assertEqual((savings.status, savings.reason), (SplitItem.SKIPPED, "Not enough money left in this salary."))
+        self.assertEqual((savings.status, savings.reason), (SplitItem.SKIPPED, "Skipped — Insufficient Funds: requested ₦70,000.00, only ₦30,000.00 available."))
         self.assertEqual(SplitExecution.objects.get().status, SplitExecution.PARTIAL)
 
     def test_a_rule_is_skipped_not_part_paid_and_later_smaller_rules_still_run(self):
@@ -400,3 +400,116 @@ class RulePageTests(SplitTestCase):
         with mock.patch("splits.services.get_provider", lambda: self.provider):
             self.client.post(f"/split-rules/history/{execution.pk}/check/")
         self.assertEqual(SplitExecution.objects.get().status, SplitExecution.SUCCESSFUL)
+
+
+class RuleReviewAndActivationTests(RulePageTests):
+    """FR-06 / FR-16 / FR-17: review before activation, verification required, drafts, rule details."""
+
+    def test_review_step_shows_the_rule_and_saves_nothing(self):
+        response = self.post_rule(action="review")
+        self.assertContains(response, "Review your split rule")
+        self.assertContains(response, "Confirm and Activate")
+        for text in ("Rent", "Fixed amount", "₦30,000", "Priority"):
+            self.assertContains(response, text)
+        self.assertFalse(SplitRule.objects.exists())
+
+    def test_back_to_edit_keeps_the_answers(self):
+        response = self.post_rule(action="edit")
+        self.assertContains(response, "Create Split Rule")
+        self.assertContains(response, 'value="Rent"')
+        self.assertFalse(SplitRule.objects.exists())
+
+    def test_unverified_user_cannot_activate_even_directly(self):
+        self.user.kyc_status = "in_progress"
+        self.user.save()
+        for action in ("review", "activate"):
+            response = self.post_rule(action=action)
+            self.assertContains(response, "unlocks after your identity verification")
+        self.assertFalse(SplitRule.objects.exists())
+        self.post_rule(action="draft")  # drafts are still allowed
+        rule = SplitRule.objects.get()
+        self.assertEqual(rule.status, SplitRule.DRAFT)
+        self.client.post(f"/split-rules/{rule.pk}/activate/")
+        self.client.post(f"/split-rules/{rule.pk}/toggle/")
+        self.assertEqual(SplitRule.objects.get().status, SplitRule.DRAFT)
+
+    def test_unverified_user_cannot_resume_a_paused_rule(self):
+        rule = self.rule(self.savings, 1, fixed=10_000_00, status=SplitRule.PAUSED)
+        self.user.kyc_status = "rejected"
+        self.user.save()
+        self.client.post(f"/split-rules/{rule.pk}/toggle/")
+        self.assertEqual(SplitRule.objects.get().status, SplitRule.PAUSED)
+
+    def test_a_draft_goes_through_review_before_activating(self):
+        self.post_rule(action="draft")
+        rule = SplitRule.objects.get()
+        response = self.client.post(f"/split-rules/{rule.pk}/toggle/")
+        self.assertRedirects(response, f"/split-rules/{rule.pk}/activate/", fetch_redirect_response=False)
+        self.assertContains(self.client.get(f"/split-rules/{rule.pk}/activate/"), "Review your split rule")
+        self.assertEqual(SplitRule.objects.get().status, SplitRule.DRAFT)
+        self.client.post(f"/split-rules/{rule.pk}/activate/")
+        self.assertEqual(SplitRule.objects.get().status, SplitRule.ACTIVE)
+
+    def test_draft_filter(self):
+        self.post_rule(action="draft")
+        self.rule(self.savings, 2, fixed=10_000_00)
+        response = self.client.get("/split-rules/", {"status": "draft"})
+        self.assertContains(response, "Rent")
+        self.assertNotContains(response, ">Savings<")
+
+    def test_rule_detail_shows_configuration_and_runs(self):
+        rule = self.rule(self.savings, 1, fixed=10_000_00)
+        self.receive_salary()
+        response = self.client.get(f"/split-rules/{rule.pk}/")
+        self.assertContains(response, "Configuration")
+        self.assertContains(response, "Execution history")
+        self.assertContains(response, "₦10,000")
+        self.assertContains(response, "View split")  # it ran once
+
+
+class SplitTotalsAndTimingTests(SplitTestCase):
+    """FR-19 / FR-20 / FR-08 / FR-21."""
+
+    def test_history_totals_wallets_beneficiaries_and_remaining(self):
+        self.rule(self.savings, 1, fixed=10_000_00)
+        self.rule(self.mum, 2, fixed=20_000_00)
+        self.receive_salary()  # the fixture salary
+        execution = SplitExecution.objects.get()
+        totals = services.execution_totals(execution)
+        self.assertEqual((totals["to_wallets"], totals["to_beneficiaries"]), (10_000_00, 20_000_00))
+        self.assertEqual(totals["remaining"], execution.salary_kobo - 30_000_00)
+        self.client.force_login(self.user)
+        response = self.client.get("/split-rules/history/")
+        for column in ("To wallets", "To beneficiaries", "Remaining"):
+            self.assertContains(response, column)
+
+    def test_expected_date_and_awaited_salary(self):
+        from datetime import date, datetime
+
+        from django.utils import timezone as tz
+
+        self.user.payday_day = 25
+        self.user.date_joined = tz.make_aware(datetime(2026, 11, 1))
+        self.user.save()
+        timing = services.salary_timing(self.user, date(2026, 12, 13))
+        self.assertEqual(timing["next_date"], date(2026, 12, 25))
+        self.assertEqual(timing["last_expected"], date(2026, 11, 25))
+        self.assertTrue(timing["awaited"])  # 25 Nov passed with no salary (the fixture has none yet)
+
+    def test_not_awaited_once_salary_arrives_or_before_joining(self):
+        from datetime import date
+
+        self.user.payday_day = 25
+        self.user.save()
+        self.receive_salary()
+        today = timezone.localdate()
+        self.assertFalse(services.salary_timing(self.user, today)["awaited"])
+
+    def test_dashboard_offers_run_now_for_unsplit_salary(self):
+        self.receive_salary()  # no rules yet, so it is not split
+        self.user.setup_completed_at = timezone.now()
+        self.user.save()
+        self.client.force_login(self.user)
+        self.assertNotContains(self.client.get("/dashboard/"), 'href="/split-rules/run-now/"')
+        self.rule(self.savings, 1, fixed=10_000_00)
+        self.assertContains(self.client.get("/dashboard/"), 'href="/split-rules/run-now/"')
