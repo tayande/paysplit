@@ -22,6 +22,7 @@ class AuditLog(models.Model):
     PREFERENCES_UPDATED = "preferences_updated"
     PASSWORD_CHANGED = "password_changed"
     ACCOUNT_CLOSED = "account_closed"
+    DATA_EXPORTED = "data_exported"
     # Disbursements (done by the system, so they have no actor)
     SPLIT_FINISHED = "split_finished"
     PAYOUT_PAID = "payout_paid"
@@ -50,6 +51,7 @@ class AuditLog(models.Model):
         (PREFERENCES_UPDATED, "Changed notification preferences"),
         (PASSWORD_CHANGED, "Changed password"),
         (ACCOUNT_CLOSED, "Closed account"),
+        (DATA_EXPORTED, "Downloaded their data"),
         (SPLIT_FINISHED, "Salary split finished"),
         (PAYOUT_PAID, "Payout paid"),
         (PAYOUT_FAILED, "Payout failed"),
