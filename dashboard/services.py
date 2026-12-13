@@ -11,7 +11,8 @@ from destinations.services import wallet_balance
 from ledger.services import balance_of, get_salary_account
 from notifications.services import next_payday
 from payments.models import SalaryAccount, SalaryCredit
-from splits.models import SplitItem
+from splits import services as splits
+from splits.models import SplitItem, SplitRule
 from splits.services import allocation_summary, plan_split
 
 CHART_MONTHS = 9
@@ -162,4 +163,8 @@ def dashboard_context(user):
         "wallet_cards": [{"wallet": w, "balance": wallet_balance(w)} for w in Wallet.objects.filter(user=user)[:3]],
         "onboarding": onboarding(user),
         "latest_notifications": user.notifications.all()[:3],
+        # Run Now (PRD FR-21): offered when a salary is waiting to be split and the user has active rules
+        "can_run_now": splits.unsplit_salaries(user).exists()
+        and SplitRule.objects.filter(user=user, status=SplitRule.ACTIVE).exists(),
+        "timing": splits.salary_timing(user),
     }

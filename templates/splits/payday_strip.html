@@ -1,0 +1,14 @@
+{% comment %}
+  Expected salary and split date (PRD FR-08, 10.2): an estimate; a split only runs when salary arrives.
+  Used on Split Rules and the dashboard. Needs `timing` (splits.services.salary_timing).
+{% endcomment %}
+  <section class="payday-strip{% if timing.awaited %} payday-strip--awaited{% endif %}" aria-label="Expected salary and split">
+    {% if timing.awaited %}
+      <p><strong>Salary still awaited.</strong> It was expected on {{ timing.last_expected|date:"j M Y" }} and hasn't arrived yet. Nothing has been split; your rules run as soon as it lands.</p>
+    {% elif timing.next_date %}
+      <p><strong>Next expected salary and split:</strong> {{ timing.next_date|date:"l, j M Y" }}. This is an estimate: your rules run when the salary actually arrives, not on this date.</p>
+    {% else %}
+      <p><strong>No expected payday set.</strong> <a class="table-link" href="{% url 'profiles:profile' %}#income">Add your payday</a> to see when your next split is expected.</p>
+    {% endif %}
+    {% if activation_block %}<p class="payday-strip__note">{{ activation_block }}</p>{% endif %}
+  </section>

@@ -46,6 +46,7 @@
 
   <div class="dash-hero__actions">
     <a class="dash-hero__btn dash-hero__btn--dark" href="{% url 'transactions:statement' %}">Export {% include "partials/icons/export.html" with size=16 %}</a>
+    {% if can_run_now %}<a class="dash-hero__btn dash-hero__btn--blue" href="{% url 'splits:run_now' %}">Run Now</a>{% endif %}
     <a class="dash-hero__btn dash-hero__btn--blue" href="{% url 'destinations:wallet_create' %}">{% include "partials/icons/add.html" with size=16 %}Create Wallet</a>
   </div>
 </section>
@@ -65,6 +66,8 @@
       </div>
     </section>
   {% endif %}
+
+  {% if timing.awaited %}{% include "splits/payday_strip.html" %}{% endif %}
 
   <section class="dash__overview" aria-label="Overview">
     <div class="revenue">

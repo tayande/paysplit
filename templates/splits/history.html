@@ -32,22 +32,30 @@
             <tr>
               <th scope="col">Date</th>
               <th scope="col">Salary</th>
+              <th scope="col">To wallets</th>
+              <th scope="col">To beneficiaries</th>
+              <th scope="col">Remaining</th>
               <th scope="col">How it ran</th>
               <th scope="col">Status</th>
               <th scope="col" class="data-table__right">Action</th>
             </tr>
           </thead>
           <tbody>
-            {% for execution in page.object_list %}
+            {% for row in rows %}
+              {% with execution=row.execution %}
               <tr>
                 <td>{{ execution.created_at|date:"M j, Y" }} | {{ execution.created_at|date:"g:iA" }}</td>
                 <td class="amount">{{ execution.salary_kobo|naira }}</td>
+                <td class="amount">{{ row.to_wallets|naira }}</td>
+                <td class="amount">{{ row.to_beneficiaries|naira }}</td>
+                <td class="amount">{{ row.remaining|naira }}</td>
                 <td>{{ execution.get_trigger_display }}</td>
                 <td>{% include "splits/status_badge.html" with status=execution.status label=execution.get_status_display %}</td>
                 <td class="data-table__right"><a class="table-link" href="{% url 'splits:execution' execution.pk %}">View details</a></td>
               </tr>
+              {% endwith %}
             {% empty %}
-              <tr><td class="data-table__empty" colspan="5">No splits yet. When a salary arrives and you have active rules, it is split automatically and shows here.</td></tr>
+              <tr><td class="data-table__empty" colspan="8">No splits yet. When a salary arrives and you have active rules, it is split automatically and shows here.</td></tr>
             {% endfor %}
           </tbody>
         </table>

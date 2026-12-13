@@ -12,7 +12,9 @@ Money movements (all in the ledger, with fixed references so nothing can happen 
 - To a beneficiary: Salary -> Payouts in transit, then a HePaid transfer. When HePaid confirms it,
                     Payouts in transit -> External. If it fails, Payouts in transit -> Salary (money back).
 """
+import calendar
 from dataclasses import dataclass
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db import transaction
@@ -69,7 +71,10 @@ def plan_split(user, salary_kobo, available_kobo):
         elif amount <= 0:
             plan.append(PlannedItem(rule, 0, False, "The amount is zero for this salary."))
         elif amount > left:
-            plan.append(PlannedItem(rule, amount, False, "Not enough money left in this salary."))
+            # PRD FR-19: recorded as Skipped — Insufficient Funds, with the requested and available amounts
+            plan.append(PlannedItem(rule, amount, False,
+                                    f"Skipped — Insufficient Funds: requested {format_naira(amount)}, "
+                                    f"only {format_naira(left)} available."))
         else:
             plan.append(PlannedItem(rule, amount, True))
             left -= amount
@@ -262,8 +267,19 @@ def _update_status(execution):
 
 # ---------- Managing rules (the Split Rules page) ----------
 
-def save_rule(user, data, status, rule=None):
-    """Create a rule, or update `rule`, from the form's cleaned data."""
+def activation_block(user):
+    """
+    Why this user cannot activate a rule yet, or "" if they can (PRD FR-06, FR-16): activation is a
+    financial instruction, so it waits for identity verification. Drafts can always be saved.
+    """
+    if not user.is_kyc_approved:
+        return ("Activating a rule unlocks after your identity verification (KYC) is approved. "
+                "Save it as a draft for now; you can activate it once you are verified.")
+    return ""
+
+
+def rule_from_data(user, data, rule=None):
+    """The rule described by the form's cleaned data, not saved yet (used by the review step and by save_rule)."""
     rule = rule or SplitRule(user=user)
     rule.name = data["name"]
     rule.priority = data["priority"]
@@ -272,6 +288,12 @@ def save_rule(user, data, status, rule=None):
     rule.amount_type = data["amount_type"]
     rule.fixed_kobo = data["fixed_kobo"]
     rule.percent = data["percent"]
+    return rule
+
+
+def save_rule(user, data, status, rule=None):
+    """Create a rule, or update `rule`, from the form's cleaned data."""
+    rule = rule_from_data(user, data, rule)
     rule.status = status
     rule.save()
     return rule
@@ -323,3 +345,46 @@ def allocation_summary(user):
         "percent": allocated * 100 // baseline,
         "segments": segments,
     }
+
+
+def execution_totals(execution):
+    """
+    One split's figures for Split History (PRD FR-20): money that went to wallets, to beneficiaries
+    (paid, or still on its way to the bank), and the salary left in the salary account.
+    """
+    to_wallets = to_beneficiaries = 0
+    for item in execution.items.all():
+        if item.status in (SplitItem.SUCCESSFUL, SplitItem.PENDING):
+            if item.wallet_id:
+                to_wallets += item.amount_kobo
+            else:
+                to_beneficiaries += item.amount_kobo
+    return {"to_wallets": to_wallets, "to_beneficiaries": to_beneficiaries,
+            "remaining": execution.salary_kobo - to_wallets - to_beneficiaries}
+
+
+def salary_timing(user, today=None):
+    """
+    The expected salary and split dates (PRD FR-08, 10.2), and whether the salary is still awaited.
+    A split runs when the salary arrives, so the expected split date is the expected salary date.
+    "Awaited" means the latest expected payday (since the user joined) is in the past, with no salary
+    since a few days before it. The date is only an estimate: it never runs a split on its own.
+    """
+    from notifications.services import next_payday
+    from payments.models import SalaryCredit
+
+    today = today or timezone.localdate()
+    if not user.payday_day:
+        return {"next_date": None, "awaited": False, "last_expected": None}
+    year, month = today.year, today.month
+    day = min(user.payday_day, calendar.monthrange(year, month)[1])
+    last_expected = date(year, month, day)
+    if last_expected > today:  # this month's payday hasn't come yet: the latest one was last month's
+        year, month = (year - 1, 12) if month == 1 else (year, month - 1)
+        last_expected = date(year, month, min(user.payday_day, calendar.monthrange(year, month)[1]))
+    joined = timezone.localtime(user.date_joined).date()
+    received = SalaryCredit.objects.filter(
+        salary_account__user=user, recorded_at__date__gte=last_expected - timedelta(days=5)
+    ).exists()
+    awaited = joined <= last_expected < today and not received
+    return {"next_date": next_payday(user, today), "awaited": awaited, "last_expected": last_expected}
