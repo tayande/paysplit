@@ -6,6 +6,7 @@ Built as a full-stack Django app for the Talent Nation Full Stack assessment.
 
 - **Live site:** https://paysplit-fv4p.onrender.com (Render free plan: the first visit after a quiet spell takes about a minute while the server wakes up)
 - **Staff area:** https://paysplit-fv4p.onrender.com/staff/login/
+- **API documentation (OpenAPI):** https://paysplit-fv4p.onrender.com/api/docs/
 - Everything runs in **sandbox / test mode**: no real money moves.
 
 ## Contents
@@ -19,8 +20,9 @@ Built as a full-stack Django app for the Talent Nation Full Stack assessment.
 7. [Security and privacy](#security-and-privacy)
 8. [Observability and operations](#observability-and-operations)
 9. [Deployment](#deployment)
-10. [Tool choices and why](#tool-choices-and-why)
-11. [Sandbox limits and trade-offs](#sandbox-limits-and-trade-offs)
+10. [API documentation](#api-documentation)
+11. [Tool choices and why](#tool-choices-and-why)
+12. [Sandbox limits and trade-offs](#sandbox-limits-and-trade-offs)
 
 ## What it does
 
@@ -196,6 +198,19 @@ Every step is safe to repeat.
 - **Environment variables** are set in Render's Environment tab. Health check path: `/health/`.
 - **GitHub repository secrets** `PAYSPLIT_URL` and `JOBS_SECRET` let the hourly workflow reach the site.
 - `main` is protected. Every change arrives through a pull request that closes its issue, with the test workflow passing.
+
+## API documentation
+
+PaySplit's screens are server-rendered pages. Its machine-readable endpoints are described in an
+**OpenAPI 3.1** document, [`docs/openapi.yaml`](docs/openapi.yaml):
+
+- **Downloads:** CSV and PDF statements, PDF receipts, and the JSON data export.
+- **Account-name lookup:** used by the Add beneficiary form.
+- **Integrations:** the HePaid webhook, the hourly scheduled-jobs endpoint and the health check.
+
+For each endpoint the document gives its authentication, parameters, responses and errors.
+
+The app serves the document as-is at `/api/openapi.yaml`, for tools such as Postman. It also shows it as a readable page at `/api/docs/` (Swagger UI, read-only). A test checks that every path in the document exists in the app.
 
 ## Tool choices and why
 

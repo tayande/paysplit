@@ -1723,8 +1723,9 @@ button.sheet__close { border: 0; background: none; cursor: pointer; }
   .top-bar { padding: 16px 20px; }
   .page-dark::before { height: 100%; }
   .hero { aspect-ratio: auto; }
-  .hero__content { position: static; padding: 64px 20px 96px; }
-  .hero__laptop,
+  .hero__content { position: static; padding: 64px 20px 8px; }
+  /* Below 900px the laptop would cover the headline, so it moves under the text instead of beside it */
+  .hero__laptop { position: static; display: block; width: 112%; margin: 0 0 24px -4%; }
   .hero::after { display: none; }
   .info { grid-template-columns: 1fr; padding: 56px 20px 72px; gap: 32px; }
   .messages { padding: 0 20px; }
