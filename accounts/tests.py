@@ -206,3 +206,13 @@ class ProfileBasicsTests(TestCase):
         self.user.kyc_status = User.KYC_APPROVED
         self.user.save()
         self.assertNotContains(self.client.get(destinations), "Continue setup")
+
+
+class SignUpPasswordRulesTests(TestCase):
+    """PRD 6.1: password requirements are displayed (before any error) and enforced."""
+
+    def test_rules_shown_on_sign_up(self):
+        response = self.client.get(reverse("accounts:signup"))
+        self.assertContains(response, 'id="id_password1_helptext"')
+        self.assertContains(response, "at least 8 characters")
+        self.assertContains(response, 'aria-describedby="id_password1_helptext"')

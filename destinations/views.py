@@ -166,6 +166,27 @@ def wallet_edit_view(request, pk):
 
 
 @login_required
+def wallet_remove_view(request, pk):
+    """
+    Asks first, then removes the wallet (PRD 7.4, 10): only at a zero balance with nothing pending.
+    The wallet is hidden, its history stays, and its split rule is paused.
+    """
+    wallet = _wallet_for(request, pk)
+    if request.method == "POST":
+        try:
+            services.remove_wallet(wallet)
+        except services.RemoveError as error:
+            messages.error(request, str(error))
+            return redirect("destinations:wallet_detail", pk=wallet.pk)
+        messages.success(request, f"{wallet.name} removed. Its past transactions stay in your history.")
+        return redirect("destinations:list")
+
+    context = _wallet_detail_context(request, wallet)
+    context["remove_wallet"] = wallet
+    return render(request, "destinations/wallet_detail.html", context)
+
+
+@login_required
 def wallet_move_view(request, pk):
     """
     Move to Salary Account, in two steps (PRD FR-11):

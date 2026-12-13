@@ -11,6 +11,13 @@ from django.db import models
 from ledger.models import LedgerAccount
 
 
+class ActiveWalletManager(models.Manager):
+    """Wallet.objects: only wallets the user has not removed. Wallet.all_objects includes removed ones."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(archived_at__isnull=True)
+
+
 class Wallet(models.Model):
     # The PRD's list (FR-09); Figma's "Vacation" is the PRD's "Travel"
     CATEGORY_CHOICES = [
@@ -39,9 +46,15 @@ class Wallet(models.Model):
     # The ledger account that holds this wallet's money
     ledger_account = models.OneToOneField(LedgerAccount, on_delete=models.PROTECT, related_name="wallet")
     created_at = models.DateTimeField(auto_now_add=True)
+    # Set when the user removes the wallet. It is hidden, but its ledger history stays (PRD 10).
+    archived_at = models.DateTimeField(null=True, blank=True)
+
+    objects = ActiveWalletManager()
+    all_objects = models.Manager()
 
     class Meta:
         ordering = ["created_at"]
+        base_manager_name = "all_objects"  # links from old splits and receipts still find a removed wallet
 
     def __str__(self):
         return self.name

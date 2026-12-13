@@ -121,7 +121,7 @@ def rule_activate_view(request, pk):
     rule = _rule_for(request, pk)
     if rule.status == SplitRule.ACTIVE:
         return redirect("splits:rule_detail", pk=rule.pk)
-    block = services.activation_block(request.user)
+    block = services.activation_block(request.user, rule)
     if block:
         messages.error(request, block)
         return redirect("splits:rules")
@@ -170,7 +170,7 @@ def rule_toggle_view(request, pk):
         rule.status = SplitRule.PAUSED
         messages.success(request, f"{rule.name} is paused. It will be skipped until you activate it again.")
     else:
-        block = services.activation_block(request.user)
+        block = services.activation_block(request.user, rule)
         if block:
             messages.error(request, block)
             return redirect("splits:rules")

@@ -2,7 +2,7 @@ import phonenumbers
 from django import forms
 from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
-from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.password_validation import password_validators_help_text_html, validate_password
 from django.core.exceptions import ValidationError
 
 from .models import User
@@ -42,6 +42,8 @@ class SignUpForm(forms.Form):
     password1 = forms.CharField(
         label="Password",
         strip=False,
+        # PRD 6.1: "Password requirements must be displayed and enforced" - the same rules the validators check
+        help_text=password_validators_help_text_html(),
         widget=forms.PasswordInput(attrs={"placeholder": "Create a password", "autocomplete": "new-password"}),
     )
     password2 = forms.CharField(

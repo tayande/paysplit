@@ -499,7 +499,7 @@ a { color: inherit; }
   font-size: 12px;
   line-height: 24px;
   letter-spacing: .3px;
-  color: #9A9BA0;
+  color: #555B6E;
 }
 .step-card__title { margin: 0; font-size: 18px; font-weight: 600; line-height: 20px; letter-spacing: .3px; color: #121212; }
 .step-card__text { margin: 0; font-size: 14px; line-height: 24px; color: #4F4E55; }
@@ -1056,7 +1056,7 @@ a.sheet__btn { display: grid; place-items: center; text-decoration: none; }
 .row-actions a { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: #464646; }
 .row-actions a:hover { background: var(--gray-50); }
 .row-actions .row-actions__danger { color: #C65948; }
-.btn-text--danger { color: #C65948; }
+.btn-text--danger { color: #B42318; }
 
 /* Account-name check under the account number: DM Sans 16, #009933, tick icon */
 .lookup { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; font-family: "DM Sans", var(--font); font-size: 16px; line-height: 20px; }
@@ -1699,10 +1699,10 @@ button.sheet__close { border: 0; background: none; cursor: pointer; }
 .onboard-step { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 83px; padding: 0 16px; border: 1px solid #E4E4E4; border-radius: 20px; }
 .onboard-step__title { margin: 0; font-size: 18px; font-weight: 500; letter-spacing: .3px; color: #121212; }
 .onboard-step__text { margin: 6px 0 0; font-size: 14px; color: #4F4E55; }
-.onboard-step__done { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; background: #F0F1F5; font-size: 12px; color: #9A9BA0; white-space: nowrap; }
+.onboard-step__done { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; background: #F0F1F5; font-size: 12px; color: #555B6E; white-space: nowrap; }
 .onboard-step__done svg { color: #0F9523; }
 .onboard-step__start { display: inline-flex; align-items: center; height: 29px; padding: 0 10px; border-radius: 8px; background: var(--blue-500); font-size: 14px; font-weight: 500; color: var(--white); text-decoration: none; }
-.onboard-step__wait { font-size: 12px; color: #9A9BA0; white-space: nowrap; }
+.onboard-step__wait { font-size: 12px; color: #646B80; white-space: nowrap; }
 @media (max-width: 700px) {
   .dash__activity .table-card__tools, .dash__activity .table-card__filters { flex-wrap: wrap; row-gap: 10px; }
   .onboard-banner { margin: 16px 20px 0; padding: 0 0 16px; }
@@ -1922,3 +1922,26 @@ button[aria-busy="true"], .is-busy { cursor: progress; opacity: .75; }
 .receipt__rows.detail-rows { margin-top: 0; border-top: 0; }
 .receipt__rows.detail-rows div:last-child { border-bottom: 0; }
 .muted-time { font-size: 13px; color: #646B80; }
+
+/* Password rules under the password field (PRD 6.1) */
+.password-rules ul { margin: 0; padding-left: 18px; }
+.password-rules li { margin: 2px 0; }
+
+/* PRD 11.3: on phones, transaction tables become compact lists - one card per transaction,
+   each value with its column name (from data-label) beside it, instead of a table that scrolls sideways. */
+@media (max-width: 700px) {
+  .data-table--stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .data-table--stack, .data-table--stack tbody, .data-table--stack tr, .data-table--stack td { display: block; width: 100%; }
+  .data-table--stack colgroup { display: none; }
+  .data-table--stack tr { padding: 10px 16px; border-top: 1px solid #E4E4E4; }
+  .data-table--stack td { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 4px 8px;
+    height: auto; min-height: 28px; padding: 2px 0 !important; border-top: 0; white-space: normal; text-align: right; }
+  .data-table--stack td[data-label]::before { content: attr(data-label); flex: none; margin-right: auto; font-size: 13px; color: #646B80; text-align: left; }
+  .data-table--stack td:not([data-label]):empty { display: none; }
+  .data-table--stack .data-table__empty { display: block; text-align: center; }
+  .data-table--stack td br { display: none; }
+}
+
+/* Staff overview: success metrics table (PRD 4.2) */
+.staff-metrics { margin-top: 20px; }
+.data-table .data-table__rowhead { height: 50px; padding: 0 12px 0 24px; border-top: 1px solid #E4E4E4; font-size: 14px; font-weight: 500; text-align: left; color: #171918; white-space: nowrap; }

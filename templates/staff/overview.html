@@ -129,5 +129,27 @@
       </div>
     </section>
   </section>
+
+  {# PRD 4.2 and 15: the launch success metrics PaySplit can measure from its own records #}
+  <section class="panel staff-metrics">
+    <section class="table-card table-card--first" aria-labelledby="metrics-title">
+      <div class="table-card__tools">
+        <h2 class="table-card__title" id="metrics-title">Success Metrics</h2>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th scope="col">Metric</th><th scope="col">Value</th><th scope="col">What it measures</th></tr>
+          </thead>
+          <tbody>
+            {% for name, value, meaning in metrics %}
+              <tr><th scope="row" class="data-table__rowhead">{{ name }}</th><td>{{ value }}</td><td class="data-table__muted">{{ meaning }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-card__foot"><p class="table-card__count">Customers only; staff accounts are not counted. Rates are rounded down.</p></div>
+    </section>
+  </section>
 </div>
 {% endblock %}

@@ -1,0 +1,27 @@
+{% load money %}
+{% comment %}
+  Remove wallet: asks first (PRD 7.4, 10). Only an empty wallet with nothing pending can be removed; its
+  history stays and its split rule is paused, never redirected.
+{% endcomment %}
+<div class="overlay overlay--app">
+  <section class="sheet sheet--narrow" role="alertdialog" aria-modal="true" aria-labelledby="remove-title" aria-describedby="remove-text">
+    <header class="sheet__header">
+      <h2 class="sheet__title" id="remove-title">Remove Wallet</h2>
+      <a class="sheet__close" href="{% url 'destinations:wallet_detail' remove_wallet.pk %}" aria-label="Close">{% include "partials/icon_close.html" %}</a>
+    </header>
+    <form method="post" action="{% url 'destinations:wallet_remove' remove_wallet.pk %}">
+      {% csrf_token %}
+      <div class="sheet__body sheet__body--single">
+        {% if totals.balance %}
+          <p class="sheet__note" id="remove-text"><strong>{{ remove_wallet.name }}</strong> still holds {{ totals.balance|naira }}. Move it back to your salary account first: only an empty wallet can be removed.</p>
+        {% else %}
+          <p class="sheet__note" id="remove-text">Remove <strong>{{ remove_wallet.name }}</strong>? It will no longer appear in your wallets or receive new splits{% if rule %}, and its split rule <strong>{{ rule.name }}</strong> will be paused{% endif %}. Its past transactions stay in your history.</p>
+        {% endif %}
+      </div>
+      <div class="sheet__actions">
+        <a class="sheet__btn sheet__btn--secondary" href="{% url 'destinations:wallet_detail' remove_wallet.pk %}">Cancel</a>
+        {% if not totals.balance %}<button class="sheet__btn sheet__btn--danger" type="submit">Remove</button>{% endif %}
+      </div>
+    </form>
+  </section>
+</div>

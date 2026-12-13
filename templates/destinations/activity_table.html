@@ -22,7 +22,7 @@
   </div>
 
   <div class="table-wrap">
-    <table class="data-table">
+    <table class="data-table data-table--stack">
       {# Column widths follow the Figma table (1352px): 337 / 281 / 203 / 211 / 123 / 151 / rest #}
       <colgroup>
         <col style="width: 24.9%"><col style="width: 20.8%"><col style="width: 15%"><col style="width: 15.6%"><col style="width: 9.1%"><col style="width: 11.2%"><col>
@@ -42,18 +42,18 @@
         {% for entry in page.object_list %}
           {% with wallet=entry.account.wallet %}
           <tr>
-            <td>{{ entry.transaction.reference }}</td>
-            <td>
+            <td data-label="Reference">{{ entry.transaction.reference }}</td>
+            <td data-label="Destination">
               {% if entry.amount_kobo > 0 %}
                 <span class="row-icon row-icon--in">{% include "partials/icons/money-receive.html" with size=14 %}</span>{% if view == "wallet" %}Split from Salary{% else %}{{ wallet.name }} Wallet{% endif %}
               {% else %}
                 <span class="row-icon row-icon--out">{% include "partials/icons/money-send.html" with size=14 %}</span>Moved to Salary
               {% endif %}
             </td>
-            <td><span class="chip">{% if view == "wallet" and entry.amount_kobo > 0 %}Salary{% else %}{{ wallet.get_category_display }}{% endif %}</span></td>
-            <td>{{ entry.transaction.created_at|date:"M j, Y" }} | {{ entry.transaction.created_at|date:"g:iA" }}</td>
-            <td><span class="badge badge--success">Success</span></td>
-            <td class="amount {% if entry.amount_kobo > 0 %}amount--in{% else %}amount--out{% endif %}">{{ entry.amount_kobo|naira }}</td>
+            <td data-label="Category"><span class="chip">{% if view == "wallet" and entry.amount_kobo > 0 %}Salary{% else %}{{ wallet.get_category_display }}{% endif %}</span></td>
+            <td data-label="Date">{{ entry.transaction.created_at|date:"M j, Y" }} | {{ entry.transaction.created_at|date:"g:iA" }}</td>
+            <td data-label="Status"><span class="badge badge--success">Success</span></td>
+            <td data-label="Amount" class="amount {% if entry.amount_kobo > 0 %}amount--in{% else %}amount--out{% endif %}">{{ entry.amount_kobo|naira }}</td>
             <td>
               {% if view == "list" %}
                 <a class="row-link" href="{% url 'destinations:wallet_detail' wallet.pk %}" aria-label="Open {{ wallet.name }}">{% include "partials/icons/caret-right.html" with size=20 %}</a>

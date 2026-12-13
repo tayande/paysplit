@@ -338,3 +338,21 @@ class EligibilityTests(StaffTestCase):
         self.client.post(reverse("staff:pay_salary", args=[self.customer.pk]), {"amount": "1000"})
         self.assertEqual(services.overview_numbers()["sandbox_paid"], 1000_00)
         self.assertContains(self.client.get(reverse("staff:overview")), "sandbox tests")
+
+
+class SuccessMetricsTests(StaffTestCase):
+    """PRD 4.2: the launch success metrics on the staff overview."""
+
+    def test_metrics_figures(self):
+        create_wallet(self.customer, "Savings", "savings", "green")
+        make_customer(email="second@example.com")
+        metrics = {name: value for name, value, _ in services.success_metrics()}
+        self.assertEqual(metrics["Wallet creation"], "50% (1 of 2)")
+        self.assertEqual(metrics["Duplicate executions"], "0")
+        self.assertEqual(metrics["Transfer failure rate"], "-")  # nothing to measure yet
+
+    def test_overview_shows_metrics(self):
+        self.sign_in_staff()
+        response = self.client.get(reverse("staff:overview"))
+        self.assertContains(response, "Success Metrics")
+        self.assertContains(response, "KYC completion")

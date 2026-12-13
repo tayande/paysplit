@@ -96,6 +96,7 @@ def overview_view(request):
         payments = payments.filter(salary_account__user__in=services.search_users(users, pay_search))
     return render(request, "staff/overview.html", {
         "numbers": services.overview_numbers(),
+        "metrics": services.success_metrics(),
         "open_alerts": reconciliation.open_alerts().count(),
         "recent_users": recent_users,
         "user_total": users.count(),
@@ -122,6 +123,7 @@ def _users_context(request):
     page, page_range = _paged(request, users)
     return {
         "numbers": services.overview_numbers(),
+        "metrics": services.success_metrics(),
         "rows": services.user_rows(page.object_list),
         "page": page,
         "page_range": page_range,
@@ -216,7 +218,7 @@ def _tab_context(request, user, tab, search, chosen):
                 "filters": [("all", "All"), ("active", "Active"), ("paused", "Paused")]}
 
     if tab == "wallets":
-        wallets = list(Wallet.objects.filter(user=user))
+        wallets = list(Wallet.all_objects.filter(user=user))  # removed wallets keep their history
         entries = LedgerEntry.objects.filter(account__wallet__in=wallets).select_related("transaction", "account__wallet")
         if chosen == "in":
             entries = entries.filter(amount_kobo__gt=0)

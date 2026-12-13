@@ -95,7 +95,7 @@
           <h2 class="table-card__title" id="transfers-title">Transfer History</h2>
         </div>
         <div class="table-wrap">
-          <table class="data-table">
+          <table class="data-table data-table--stack">
             <thead>
               <tr>
                 <th scope="col">Reference</th>
@@ -109,12 +109,12 @@
             <tbody>
               {% for item in transfers %}
                 <tr>
-                  <td><a class="table-link" href="{% url 'splits:execution' item.execution_id %}">{{ item.reference }}</a></td>
-                  <td>{{ beneficiary.bank_name }} {{ beneficiary.masked_account_number }}</td>
-                  <td><span class="chip">{{ beneficiary.get_category_display }}</span></td>
-                  <td>{{ item.created_at|date:"M j, Y" }} | {{ item.created_at|date:"g:iA" }}</td>
-                  <td>{% include "splits/status_badge.html" with status=item.status label=item.get_status_display %}</td>
-                  <td class="amount amount--out">{{ item.amount_kobo|naira }}</td>
+                  <td data-label="Reference"><a class="table-link" href="{% url 'splits:execution' item.execution_id %}">{{ item.reference }}</a></td>
+                  <td data-label="Destination">{{ beneficiary.bank_name }} {{ beneficiary.masked_account_number }}</td>
+                  <td data-label="Category"><span class="chip">{{ beneficiary.get_category_display }}</span></td>
+                  <td data-label="Date">{{ item.created_at|date:"M j, Y" }} | {{ item.created_at|date:"g:iA" }}</td>
+                  <td data-label="Status">{% include "splits/status_badge.html" with status=item.status label=item.get_status_display %}</td>
+                  <td data-label="Amount" class="amount amount--out">{{ item.amount_kobo|naira }}</td>
                 </tr>
               {% empty %}
                 <tr>
