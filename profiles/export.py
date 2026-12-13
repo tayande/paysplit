@@ -8,6 +8,8 @@ numbers (shown masked: they belong to other people). Amounts are given in naira 
 """
 from django.utils import timezone
 
+from profiles.photos import photo_url
+
 from destinations.models import Beneficiary, Wallet
 from destinations.services import wallet_balance
 from kyc.models import KycVerification
@@ -41,6 +43,7 @@ def build_export(user):
             "first_name": user.first_name,
             "last_name": user.last_name,
             "email": user.email,
+            "profile_photo": photo_url(user, 256) or None,
             "phone_number": user.phone_number,
             "country": user.country,
             "member_since": _time(user.date_joined),

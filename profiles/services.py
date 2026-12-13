@@ -10,6 +10,8 @@ from ledger.money import format_naira
 from ledger.services import balance_of, get_salary_account
 from splits.models import SplitItem, SplitRule
 
+from . import photos
+
 
 def account_id(user):
     """The ID shown on the profile card, e.g. USER0000042."""
@@ -57,5 +59,7 @@ def close_account(request):
     user.closed_at = timezone.now()
     user.is_active = False
     user.save(update_fields=["closed_at", "is_active"])
+    if user.photo_public_id:
+        photos.remove_photo(user)  # the photo is personal data, not a financial record
     record(AuditLog.ACCOUNT_CLOSED, target_user=user, request=request, details=f"{paused} active rule(s) paused")
     logout(request)

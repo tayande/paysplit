@@ -24,7 +24,7 @@
   {% include "partials/messages.html" %}
 
   <section class="member-head" aria-label="User">
-    <span class="member-head__avatar" aria-hidden="true">{{ member.first_name|first|upper }}{{ member.last_name|first|upper }}</span>
+    {% include "partials/avatar.html" with person=member css="member-head__avatar" size=64 %}
     <div>
       <p class="member-head__name">{{ member.get_full_name }} {% include "staff/kyc_badge.html" with user=member %}</p>
       <p class="member-head__meta"><span class="member-head__email">{{ member.email }}</span> Country: {{ country_name|default:"-" }} &nbsp;Joined: {{ member.date_joined|date:"Y-m-d" }}</p>

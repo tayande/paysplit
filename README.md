@@ -36,7 +36,7 @@ Built as a full-stack Django app for the Talent Nation Full Stack assessment.
 - **Automatic split:** when a salary arrives, the rules run in priority order. A rule that does not fit in what is left is skipped, never part-paid. **Run Now** starts a split by hand.
 - **Transactions:** every movement, with filters (status, direction, date, type, wallet or beneficiary), a receipt for each one, and **CSV and PDF statements**.
 - **Notifications:** in-app and email, for verification results, completed or partial splits, failed payouts, insufficient funds, upcoming splits, new sign-ins and password changes, plus a monthly summary. Users choose which optional emails they get.
-- **Profile and settings:** personal details, salary details, notification preferences, password change, **data export (JSON)** and account closing.
+- **Profile and settings:** a profile photo (optional), personal details, salary details, notification preferences, password change, **data export (JSON)** and account closing.
 
 **For staff**
 - Overview totals, success metrics, users and their details (with KYC status), salary transactions, a sandbox "pay salary" tool, reconciliation alerts ("Needs Attention") and the audit log.
@@ -84,6 +84,7 @@ All settings come from environment variables: a `.env` file locally, the **Envir
 | `DOJAH_APP_ID`, `DOJAH_SECRET_KEY`, `DOJAH_BASE_URL` | KYC provider (sandbox) |
 | `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL` | Email (Brevo SMTP); no backend set means emails print in the terminal |
 | `JOBS_SECRET` | Shared secret for the hourly jobs endpoint |
+| `CLOUDINARY_URL` | Profile photo storage (`cloudinary://<key>:<secret>@<cloud name>`); empty switches photo uploads off |
 | `SENTRY_DSN`, `SENTRY_ENVIRONMENT` | Error tracking (optional locally) |
 | `LOG_LEVEL` | Logging level, default `INFO` |
 
@@ -225,6 +226,7 @@ The app serves the document as-is at `/api/openapi.yaml`, for tools such as Post
 | Scheduled jobs | **GitHub Actions** (hourly) | Render's free plan has no cron jobs or background workers. One authenticated endpoint called hourly keeps reconciliation and reminders running at no cost. |
 | Email | **Brevo** (SMTP) | A free tier with a verified sender, and standard SMTP, so changing provider means changing settings, not code. |
 | Error tracking | **Sentry** (free tier) | Error alerts with stack traces, set to collect no personal data. |
+| Profile photos | **Cloudinary** (free tier) | Render's free disk is wiped on every deploy, so uploads cannot be kept on the server. Cloudinary stores each photo already cropped to a square around the face and serves it resized. PaySplit checks the file is a real image before sending it, and gives each photo a random id. |
 | PDFs | **ReportLab** | Pure Python, so it needs no system libraries on Render. Receipts and statements are built on the server from the same data as the web pages. |
 | Static files | **WhiteNoise** | Serves CSS, JavaScript and images from the app itself, with no separate file host. |
 | Tests and CI | **Django's test runner, GitHub Actions** | Tests run on every pull request, using fake providers so they are fast and never depend on a sandbox being up. |

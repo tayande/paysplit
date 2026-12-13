@@ -1,0 +1,11 @@
+{% load avatars %}
+{% comment %}
+  A round avatar: the person's profile photo when they have one, otherwise their initials.
+  Use: {% include "partials/avatar.html" with person=user css="profile__avatar" size=36 one_letter=True %}
+{% endcomment %}
+{% photo_url person size as url %}
+{% if url %}
+  <img class="{{ css }} avatar-photo" src="{{ url }}" alt="" width="{{ size }}" height="{{ size }}" loading="lazy">
+{% else %}
+  <span class="{{ css }}" aria-hidden="true">{{ person.first_name|first|upper }}{% if not one_letter %}{{ person.last_name|first|upper }}{% endif %}</span>
+{% endif %}

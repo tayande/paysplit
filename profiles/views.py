@@ -18,7 +18,7 @@ from notifications import services as notifications
 from dashboard.forms import IncomeForm
 from payments.models import SalaryAccount
 
-from . import services
+from . import photos, services
 from .export import build_export
 from .forms import CloseAccountForm, PersonalForm, PreferencesForm
 
@@ -47,6 +47,25 @@ def profile_view(request):
     password = PasswordChangeForm(user, posted("password"))
     password.fields["old_password"].widget.attrs.pop("autofocus", None)  # don't jump down the page on load
     close = CloseAccountForm(posted("close"), user=user)
+
+    if section == "photo" and photos.enabled():
+        upload = request.FILES.get("photo")
+        try:
+            if not upload:
+                raise photos.PhotoError("Choose a photo first.")
+            photos.upload_photo(user, upload)
+        except photos.PhotoError as error:
+            messages.error(request, str(error))
+        else:
+            record(AuditLog.PROFILE_UPDATED, request=request, details="Profile photo changed")
+            messages.success(request, "Your profile photo was updated.")
+        return redirect("profiles:profile")
+
+    if section == "photo_remove" and user.photo_public_id:
+        photos.remove_photo(user)
+        record(AuditLog.PROFILE_UPDATED, request=request, details="Profile photo removed")
+        messages.success(request, "Your profile photo was removed.")
+        return redirect("profiles:profile")
 
     if section == "personal" and personal.is_valid():
         data = personal.cleaned_data
@@ -89,6 +108,7 @@ def profile_view(request):
         "personal": personal, "income": income, "preferences": preferences, "password_form": password,
         "close_form": close, "close_block": services.close_block_reason(user),
         "open_section": section,
+        "photos_enabled": photos.enabled(),
         "account": account,
         "account_id": services.account_id(user),
         "next_step": services.verification_next_step(user),
