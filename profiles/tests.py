@@ -1,4 +1,6 @@
-"""Profile & Settings (PRD FR-24, FR-25)."""
+"""Profile & Settings (PRD FR-24, FR-25) and data export (scope §6)."""
+import json
+
 from django.core import mail
 from django.urls import reverse
 
@@ -163,3 +165,55 @@ class CloseAccountTests(SplitTestCase):
         # A closed account can no longer sign in
         self.client.post(reverse("accounts:login"), {"email": "ada@example.com", "password": PASSWORD})
         self.assertNotIn("_auth_user_id", self.client.session)
+
+
+class DataExportTests(SplitTestCase):
+    def setUp(self):
+        super().setUp()
+        self.rule(self.savings, 1, fixed=10_000_00)
+        self.rule(self.mum, 2, fixed=20_000_00)
+        self.receive_salary()
+        self.client.force_login(self.user)
+
+    def download(self):
+        response = self.client.get(reverse("profiles:export"))
+        self.assertEqual(response.status_code, 200)
+        return response, json.loads(response.content)
+
+    def test_downloads_the_users_own_data_as_a_file(self):
+        response, data = self.download()
+        self.assertIn('attachment; filename="paysplit-my-data-', response["Content-Disposition"])
+        self.assertEqual(response["Cache-Control"], "no-store")
+        self.assertEqual(data["profile"]["email"], "ada@example.com")
+        self.assertEqual(data["salary_account"]["account_number"], "4004277846")
+        self.assertEqual({w["name"] for w in data["wallets"]}, {"Savings", "Rent"})
+        self.assertEqual(len(data["split_rules"]), 2)
+        self.assertEqual(len(data["split_history"]), 1)
+        self.assertTrue(data["transactions"])
+        self.assertTrue(data["notifications"])
+        self.assertTrue(AuditLog.objects.filter(action=AuditLog.DATA_EXPORTED, actor=self.user).exists())
+
+    def test_no_secrets_and_beneficiary_numbers_masked(self):
+        response, data = self.download()
+        text = response.content.decode()
+        self.assertNotIn(self.mum.account_number, text)  # someone else's full account number
+        self.assertEqual(data["beneficiaries"][0]["account_number"], self.mum.masked_account_number)
+        self.assertNotIn(self.user.password, text)  # not even the password hash
+        self.assertNotIn("password\"", text.replace("password_last_changed", ""))
+
+    def test_only_the_signed_in_users_data(self):
+        from accounts.models import User
+
+        other = User.objects.create_user(email="bola@example.com", password=PASSWORD, first_name="Bola", last_name="Ade")
+        self.client.force_login(other)
+        response, data = self.download()
+        self.assertEqual(data["profile"]["email"], "bola@example.com")
+        self.assertEqual(data["wallets"], [])
+        self.assertNotIn("ada@example.com", response.content.decode())
+
+    def test_needs_sign_in(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("profiles:export")).status_code, 302)
+
+    def test_button_is_on_the_profile_page(self):
+        self.assertContains(self.client.get(URL), reverse("profiles:export"))

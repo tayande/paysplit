@@ -2,7 +2,7 @@ from datetime import date, timedelta
 from unittest import mock
 
 from django.core import mail
-from django.test import override_settings
+from django.test import TestCase, override_settings
 
 from splits.models import SplitRule
 from splits.tests import SplitTestCase
@@ -107,3 +107,86 @@ class PageTests(SplitTestCase):
         services.notify(other, Notification.SALARY_RECEIVED, "Their secret", "x")
         self.client.force_login(self.user)
         self.assertNotContains(self.client.get("/notifications/"), "Their secret")
+
+
+class SecurityAlertTests(TestCase):
+    """New-login and password-changed alerts (scope §6). Mandatory: sent even with optional emails off."""
+
+    PASSWORD = "Str0ng-pass-2026"
+
+    def setUp(self):
+        from django.utils import timezone as tz
+
+        from accounts.models import User
+
+        self.user = User.objects.create_user(
+            email="ada@example.com", password=self.PASSWORD, first_name="Ada", last_name="Obi",
+            email_verified_at=tz.now(), email_salary_received=False, email_receipts=False,
+            email_reminders=False, email_monthly_summary=False,
+        )
+
+    def alerts(self):
+        return Notification.objects.filter(user=self.user, kind=Notification.SECURITY_ALERT)
+
+    def test_each_sign_in_sends_an_alert_with_the_device(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(
+                "/accounts/login/", {"email": "ada@example.com", "password": self.PASSWORD},
+                HTTP_USER_AGENT="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+            )
+        alert = self.alerts().get()
+        self.assertEqual(alert.title, "New sign-in to your account")
+        self.assertIn("Chrome on Windows", alert.body)
+        self.assertEqual(len(mail.outbox), 1)  # mandatory, even though every optional email is off
+        self.assertIn("If it wasn't", mail.outbox[0].body)
+        self.assertEqual(alert.link, "/profile/#security")  # opens settings; nothing is reset by viewing it
+
+    def test_a_failed_sign_in_sends_no_alert(self):
+        self.client.post("/accounts/login/", {"email": "ada@example.com", "password": "wrong"})
+        self.assertFalse(self.alerts().exists())
+
+    def test_changing_the_password_in_settings_sends_an_alert(self):
+        self.client.force_login(self.user)
+        self.client.post("/profile/", {"section": "password", "old_password": self.PASSWORD,
+                                       "new_password1": "N3w-strong-pass-2026", "new_password2": "N3w-strong-pass-2026"})
+        self.assertEqual(self.alerts().get().title, "Your password was changed")
+
+    def test_resetting_the_password_sends_an_alert(self):
+        from django.contrib.auth.tokens import default_token_generator
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+
+        uid = urlsafe_base64_encode(force_bytes(self.user.pk))
+        token = default_token_generator.make_token(self.user)
+        response = self.client.get(f"/accounts/reset/{uid}/{token}/", follow=True)
+        self.client.post(response.redirect_chain[-1][0], {"new_password1": "N3w-strong-pass-2026",
+                                                          "new_password2": "N3w-strong-pass-2026"})
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("N3w-strong-pass-2026"))
+        self.assertEqual(self.alerts().get().title, "Your password was changed")
+
+    def test_device_names(self):
+        from notifications.services import describe_device
+
+        self.assertEqual(describe_device("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Safari/604.1"), "Safari on iPhone")
+        self.assertEqual(describe_device("Mozilla/5.0 (Linux; Android 14) Chrome/131.0 Mobile Safari/537.36"), "Chrome on Android")
+        self.assertEqual(describe_device(""), "a browser")
+
+
+class WelcomeEmailTests(TestCase):
+    def test_welcome_is_sent_once_when_the_email_is_verified(self):
+        from accounts import services as account_services
+        from accounts.models import User
+
+        user = User.objects.create_user(email="new@example.com", password="Str0ng-pass-2026", first_name="Ngozi", last_name="Eze")
+        with mock.patch.object(account_services, "verify_code", return_value=(True, "")):
+            session = self.client.session
+            session["pending_verification_user_id"] = user.pk
+            session.save()
+            with self.captureOnCommitCallbacks(execute=True):
+                self.client.post("/accounts/verify-email/", {"digit": list("123456")})
+        welcome = Notification.objects.get(user=user, kind=Notification.WELCOME)
+        self.assertIn("verify your identity", welcome.body)
+        self.assertEqual([m.subject for m in mail.outbox], ["PaySplit: Welcome to PaySplit"])
+        services.welcome(user)  # a second call (e.g. verifying again) sends nothing new
+        self.assertEqual(Notification.objects.filter(user=user, kind=Notification.WELCOME).count(), 1)

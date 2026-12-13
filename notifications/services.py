@@ -107,6 +107,59 @@ def verification_result(verification):
                f"{reason} Please try the verification again.", "/kyc/identity/")
 
 
+# ---------- Welcome (scope §6 transactional email: welcome/verify) ----------
+
+def welcome(user):
+    """Sent once, when the email address is verified: what PaySplit does and the next steps."""
+    notify(
+        user, Notification.WELCOME, "Welcome to PaySplit",
+        "Your email is verified and your account is ready. Next steps: 1. complete your profile; "
+        "2. verify your identity with your BVN or NIN and a selfie, which opens your dedicated salary account; "
+        "3. create wallets and add the people you pay; 4. set your split rules. From then on, each salary "
+        "that arrives is split automatically.",
+        "/dashboard/", key="welcome",  # the key makes sure it is only ever sent once
+    )
+
+
+# ---------- Security alerts (scope §6: new-login/security alerts; always sent) ----------
+
+def describe_device(user_agent):
+    """A short, friendly name for the browser and system, e.g. "Chrome on Windows". Never the full header."""
+    agent = user_agent or ""
+    browser = next((name for key, name in [("Edg/", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"),
+                                           ("Chrome/", "Chrome"), ("Safari/", "Safari")] if key in agent), "a browser")
+    system = next((name for key, name in [("Android", "Android"), ("iPhone", "iPhone"), ("iPad", "iPad"),
+                                          ("Windows", "Windows"), ("Mac OS", "macOS"), ("Linux", "Linux")] if key in agent), "")
+    return f"{browser} on {system}" if system else browser
+
+
+def _when():
+    return timezone.localtime().strftime("%d %b %Y at %I:%M %p").replace(" 0", " ")
+
+
+def _security_page(user):
+    """Where the alert's link goes: the user's own security settings, where they decide what to do.
+    Nothing is changed by opening it."""
+    return "/staff/settings/" if user.is_staff else "/profile/#security"
+
+
+def new_sign_in(request, user):
+    """Tell the user every time their account is signed in to, so an intruder is noticed quickly."""
+    device = describe_device(request.META.get("HTTP_USER_AGENT"))
+    notify(user, Notification.SECURITY_ALERT, "New sign-in to your account",
+           f"Your PaySplit account was signed in to on {_when()} from {device}. If this was you, there is "
+           "nothing to do. If it wasn't, change your password in your security settings (or use "
+           "\"Forgot password\" on the sign-in page) and contact support.", _security_page(user))
+
+
+def password_changed(user):
+    """Tell the user their password changed (Settings or reset), in case someone else changed it."""
+    notify(user, Notification.SECURITY_ALERT, "Your password was changed",
+           f"The password for your PaySplit account was changed on {_when()}. If this was you, there is "
+           "nothing to do. If it wasn't, use \"Forgot password\" on the sign-in page straight away "
+           "and contact support.", _security_page(user))
+
+
 def payout_failed(item):
     notify(item.execution.user, Notification.PAYOUT_FAILED, f"Payout to {item.destination_name} failed",
            f"{format_naira(item.amount_kobo)} to {item.destination_name} did not go through ({item.reason}). "

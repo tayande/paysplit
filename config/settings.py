@@ -173,6 +173,10 @@ HEPAID_WEBHOOK_SECRET = os.environ.get("HEPAID_WEBHOOK_SECRET", "")
 PAYMENTS_SANDBOX = HEPAID_SECRET_KEY.startswith("hp_test_")
 
 
+# Cache: kept in the database (table made by "createcachetable" in build.sh), so rate-limit counts
+# are shared by every server process and survive restarts (scope §6 rate limiting).
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "paysplit_cache"}}
+
 # Structured logging (scope §6): one JSON line per event, with secrets and personal data masked
 # (config/logging.py). LOG_LEVEL can be raised to WARNING to make the logs quieter.
 LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")

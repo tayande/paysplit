@@ -14,6 +14,7 @@ from accounts.forms import DIAL_CODES, SUPPORTED_COUNTRIES, LoginForm
 from accounts.models import User
 from audit.models import AuditLog
 from audit.services import record
+from notifications import services as notifications
 from reconciliation import services as reconciliation
 from reconciliation.models import ReconciliationAlert
 from destinations.models import Wallet
@@ -70,6 +71,7 @@ def login_view(request):
                 login(request, user)
                 request.session.set_expiry(REMEMBER_ME_SECONDS if form.cleaned_data["remember"] else 0)
                 record(AuditLog.STAFF_LOGIN, request=request)
+                notifications.new_sign_in(request, user)  # security alert (scope §6)
                 return redirect("staff:overview")
     return render(request, "staff/login.html", {"form": form, "error": error})
 
@@ -377,6 +379,7 @@ def settings_view(request):
         password_form.save()
         update_session_auth_hash(request, password_form.user)  # stay signed in after the change
         record(AuditLog.CHANGE_PASSWORD, request=request)
+        notifications.password_changed(staff_user)
         messages.success(request, "Your password was changed.")
         return redirect("staff:settings")
 

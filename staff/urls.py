@@ -1,8 +1,17 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 
+from accounts.forms import AlertingSetPasswordForm
+from config.ratelimit import limit_posts
+
 from . import views
 from .forms import StaffPasswordResetForm
+
+# At most 5 password reset requests per hour from one connection (scope §6 rate limiting)
+reset_limit = limit_posts(
+    "password_reset", limit=5, window_seconds=60 * 60,
+    message="Too many password reset requests from this connection. Please wait an hour and try again.",
+)
 
 app_name = "staff"
 
@@ -12,7 +21,7 @@ urlpatterns = [
     # Admin forgot password (PRD FR-29): the customer reset pages, but for staff accounts and ending on the staff login
     path(
         "password-reset/",
-        auth_views.PasswordResetView.as_view(
+        reset_limit(auth_views.PasswordResetView.as_view(
             template_name="accounts/password_reset_form.html",
             form_class=StaffPasswordResetForm,
             email_template_name="accounts/emails/password_reset.txt",
@@ -20,7 +29,7 @@ urlpatterns = [
             success_url=reverse_lazy("staff:password_reset_done"),
             extra_context={"login_url": "staff:login"},
             extra_email_context={"confirm_url": "staff:password_reset_confirm"},
-        ),
+        )),
         name="password_reset",
     ),
     path(
@@ -34,6 +43,7 @@ urlpatterns = [
         "reset/<uidb64>/<token>/",
         auth_views.PasswordResetConfirmView.as_view(
             template_name="accounts/password_reset_confirm.html",
+            form_class=AlertingSetPasswordForm,  # sends the password-changed alert
             success_url=reverse_lazy("staff:password_reset_complete"),
             extra_context={"reset_url": "staff:password_reset"},
         ),

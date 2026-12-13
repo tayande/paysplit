@@ -6,16 +6,20 @@ from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.forms import DIAL_CODES, SUPPORTED_COUNTRIES
 from audit.models import AuditLog
 from audit.services import record
+from notifications import services as notifications
 from dashboard.forms import IncomeForm
 from payments.models import SalaryAccount
 
 from . import services
+from .export import build_export
 from .forms import CloseAccountForm, PersonalForm, PreferencesForm
 
 PREFERENCE_FIELDS = list(PreferencesForm.base_fields)
@@ -76,6 +80,7 @@ def profile_view(request):
         password.save()  # set_password also records when it changed
         update_session_auth_hash(request, password.user)  # stay signed in after the change
         record(AuditLog.PASSWORD_CHANGED, request=request)
+        notifications.password_changed(user)
         messages.success(request, "Your password was changed.")
         return redirect("profiles:profile")
 
@@ -91,6 +96,21 @@ def profile_view(request):
         "countries": SUPPORTED_COUNTRIES,
         "dial_code": DIAL_CODES.get(personal["country"].value() or "NG", "+234"),
     }, status=400 if section else 200)
+
+
+@login_required
+def export_view(request):
+    """
+    Download my data (scope §6 "Data & privacy"): the signed-in user's own data as a JSON file.
+    Only ever the requester's data; each download is written to the audit log.
+    """
+    data = build_export(request.user)
+    record(AuditLog.DATA_EXPORTED, request=request)
+    response = JsonResponse(data, json_dumps_params={"indent": 2, "ensure_ascii": False})
+    filename = f"paysplit-my-data-{timezone.localdate():%Y-%m-%d}.json"
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response["Cache-Control"] = "no-store"  # personal data: never kept in a shared cache
+    return response
 
 
 @login_required

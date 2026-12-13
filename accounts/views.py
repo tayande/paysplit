@@ -7,6 +7,8 @@ from django.views.decorators.http import require_POST
 
 from audit.models import AuditLog
 from audit.services import record
+from config.ratelimit import limit_posts
+from notifications import services as notifications
 
 from . import services
 from .forms import DIAL_CODES, SUPPORTED_COUNTRIES, LoginForm, ProfileBasicsForm, SignUpForm
@@ -31,6 +33,8 @@ def _wait_text(seconds):
     return f"{seconds} seconds"
 
 
+@limit_posts("signup", limit=5, window_seconds=60 * 60,
+             message="Too many sign-ups from this connection. Please wait an hour and try again.")
 def signup_view(request):
     if request.user.is_authenticated:
         return redirect("dashboard:home")
@@ -61,6 +65,7 @@ def verify_email_view(request):
             if ok:
                 request.session.pop(PENDING_KEY, None)
                 login(request, user)
+                notifications.welcome(user)  # welcome email (scope §6), sent once
                 return redirect("accounts:welcome")
     return render(request, "accounts/verify_email.html", {"email": user.email, "error": error})
 
@@ -108,6 +113,7 @@ def login_view(request):
                     return redirect("accounts:verify_email")
                 login(request, user)
                 record(AuditLog.LOGIN, request=request)
+                notifications.new_sign_in(request, user)  # security alert (scope §6)
                 # Ticked: 30-day session. Unticked: session ends when the browser closes.
                 request.session.set_expiry(REMEMBER_ME_SECONDS if form.cleaned_data["remember"] else 0)
                 return redirect("dashboard:home")
