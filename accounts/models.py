@@ -50,6 +50,10 @@ class User(AbstractUser):
     # Profile & Settings (PRD FR-24, FR-25)
     password_changed_at = models.DateTimeField(null=True, blank=True)  # stamped by set_password below
     closed_at = models.DateTimeField(null=True, blank=True)  # account closed by the user; records are kept
+    # Profile photo, stored on Cloudinary (Render's disk is wiped on every deploy). Only its id and version
+    # are kept here; profiles/photos.py builds the picture's address from them.
+    photo_public_id = models.CharField(max_length=200, blank=True)
+    photo_version = models.PositiveBigIntegerField(null=True, blank=True)
     # Optional emails the user can switch off (FR-24). Mandatory notices are always sent.
     email_salary_received = models.BooleanField(default=True)
     email_receipts = models.BooleanField(default=True)

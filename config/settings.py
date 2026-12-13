@@ -159,6 +159,11 @@ SITE_URL = os.environ.get("SITE_URL", "http://127.0.0.1:8000")
 # A long random secret the scheduler sends to run the scheduled jobs (see notifications/views.py)
 JOBS_SECRET = os.environ.get("JOBS_SECRET", "")
 
+# Profile photos (Cloudinary). The cloudinary library reads CLOUDINARY_URL itself
+# (cloudinary://<api key>:<api secret>@<cloud name>, in .env and Render; never in code).
+# Without it, photo uploads are switched off and everyone keeps their initials.
+PROFILE_PHOTOS_ENABLED = bool(os.environ.get("CLOUDINARY_URL"))
+
 # Identity verification (KYC): Dojah sandbox. Base URL is https://api.dojah.io in production.
 DOJAH_APP_ID = os.environ.get("DOJAH_APP_ID", "")
 DOJAH_SECRET_KEY = os.environ.get("DOJAH_SECRET_KEY", "")

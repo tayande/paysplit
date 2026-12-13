@@ -29,12 +29,30 @@
       <div class="profile-side">
         <section class="profile-card" aria-label="Your profile">
           <div class="profile-card__head">
-            <span class="settings-card__avatar" aria-hidden="true">{{ user.first_name|first|upper }}{{ user.last_name|first|upper }}</span>
+            {% include "partials/avatar.html" with person=user css="settings-card__avatar" size=88 %}
             <div>
               <p class="profile-card__name">{{ user.get_full_name }}</p>
               <p class="profile-card__status">{% include "staff/kyc_badge.html" with user=user %}</p>
             </div>
           </div>
+          {% if photos_enabled %}
+            {# Profile photo: stored on Cloudinary, checked first (JPG, PNG or WebP, 5 MB at most) #}
+            <form class="photo-form" method="post" enctype="multipart/form-data" aria-label="Profile photo">
+              {% csrf_token %}
+              <input type="hidden" name="section" value="photo">
+              <label class="visually-hidden" for="id_photo">Choose a profile photo</label>
+              <input type="file" name="photo" id="id_photo" accept="image/jpeg,image/png,image/webp" required aria-describedby="photo-hint">
+              <button class="btn-outline" type="submit">{% if user.photo_public_id %}Change photo{% else %}Upload photo{% endif %}</button>
+              {% if user.photo_public_id %}<button class="photo-form__remove" type="submit" form="photo-remove">Remove photo</button>{% endif %}
+              <p class="photo-form__hint" id="photo-hint">JPG, PNG or WebP, up to 5 MB. We crop it to a square.</p>
+            </form>
+            {% if user.photo_public_id %}
+              <form id="photo-remove" method="post" hidden>
+                {% csrf_token %}
+                <input type="hidden" name="section" value="photo_remove">
+              </form>
+            {% endif %}
+          {% endif %}
           {% if next_step %}
             <div class="profile-card__next">
               <p>{{ next_step }}</p>

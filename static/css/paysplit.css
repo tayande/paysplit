@@ -1946,3 +1946,11 @@ button[aria-busy="true"], .is-busy { cursor: progress; opacity: .75; }
 /* Staff overview: success metrics table (PRD 4.2) */
 .staff-metrics { margin-top: 20px; }
 .data-table .data-table__rowhead { height: 50px; padding: 0 12px 0 24px; border-top: 1px solid #E4E4E4; font-size: 14px; font-weight: 500; text-align: left; color: #171918; white-space: nowrap; }
+
+/* Profile photos: the photo fills the same circle the initials used */
+.avatar-photo { display: block; object-fit: cover; padding: 0; background: #EAF6FF; }
+.photo-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 16px 0 0; }
+.photo-form__hint { flex-basis: 100%; margin: 0; font-size: 13px; color: #646B80; }
+.photo-form input[type=file] { max-width: 100%; font-size: 14px; }
+.photo-form__remove { padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 500; color: #B42318; cursor: pointer; }
+.photo-form__remove:hover { text-decoration: underline; }
