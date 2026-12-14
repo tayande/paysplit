@@ -57,7 +57,7 @@ def _send_email(user, title, body, link):
     text += "\nPaySplit"
     try:
         send_mail(f"PaySplit: {title}", text, None, [user.email])
-    except Exception:  # SMTP errors come in many types; none of them should break the request
+    except Exception:  # Delivery errors come in many types; none should break the request
         logger.exception("Email to %s failed", user.email)
 
 

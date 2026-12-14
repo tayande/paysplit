@@ -1,5 +1,6 @@
 import re
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.core import mail
 from django.core.cache import cache
@@ -65,6 +66,28 @@ class AuthFlowTests(TestCase):
         code = self.code_from_last_email()
         stored = EmailVerificationCode.objects.get(user=user)
         self.assertNotEqual(stored.code_hash, code)  # only the hash is stored
+
+    @patch("accounts.services.send_mail", return_value=0)
+    def test_signup_keeps_account_and_shows_resend_when_email_is_not_sent(self, send_mail):
+        response = self.sign_up()
+        self.assertRedirects(response, reverse("accounts:verify_email"))
+        user = User.objects.get(email="david@example.com")
+        self.assertFalse(user.is_email_verified)
+        self.assertTrue(EmailVerificationCode.objects.filter(user=user, used_at__isnull=True).exists())
+
+        verify_page = self.client.get(reverse("accounts:verify_email"))
+        self.assertContains(verify_page, "We couldn't send your code just now")
+        self.assertContains(verify_page, "Click to resend")
+        send_mail.assert_called_once()
+
+    @patch("accounts.services.send_mail", side_effect=OSError("mail provider unavailable"))
+    def test_signup_email_exception_does_not_return_server_error(self, send_mail):
+        response = self.sign_up()
+        self.assertRedirects(response, reverse("accounts:verify_email"))
+        self.assertTrue(User.objects.filter(email="david@example.com").exists())
+        verify_page = self.client.get(reverse("accounts:verify_email"))
+        self.assertContains(verify_page, "We couldn't send your code just now")
+        send_mail.assert_called_once()
 
     def test_signup_rejects_mismatched_passwords(self):
         response = self.sign_up(password2="Different-pass-2026")

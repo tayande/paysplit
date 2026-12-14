@@ -82,7 +82,9 @@ All settings come from environment variables: a `.env` file locally, the **Envir
 | `HEPAID_SECRET_KEY`, `HEPAID_BASE_URL` | Payment gateway; a `hp_test_` key turns on sandbox mode |
 | `HEPAID_WEBHOOK_SECRET` | Verifies HePaid webhooks (see [Sandbox limits](#sandbox-limits-and-trade-offs)) |
 | `DOJAH_APP_ID`, `DOJAH_SECRET_KEY`, `DOJAH_BASE_URL` | KYC provider (sandbox) |
-| `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL` | Email (Brevo SMTP); no backend set means emails print in the terminal |
+| `EMAIL_BACKEND` | Email backend; leave empty locally to print emails in the terminal, or set to `config.email_backend.BrevoEmailBackend` on Render |
+| `BREVO_API_KEY` | Brevo API key used by the HTTPS email backend; keep it secret |
+| `DEFAULT_FROM_EMAIL` | Sender address shown on emails; on Render, use an address verified in Brevo |
 | `JOBS_SECRET` | Shared secret for the hourly jobs endpoint |
 | `CLOUDINARY_URL` | Profile photo storage (`cloudinary://<key>:<secret>@<cloud name>`); empty switches photo uploads off |
 | `SENTRY_DSN`, `SENTRY_ENVIRONMENT` | Error tracking (optional locally) |
@@ -224,7 +226,7 @@ The app serves the document as-is at `/api/openapi.yaml`, for tools such as Post
 | Database | **PostgreSQL on Neon** (SQLite locally) | A real relational database with transactions and unique constraints, which the ledger and the idempotency rules depend on. Neon's free tier suits a demo and runs separately from the web host. |
 | Hosting | **Render** (free plan) | Deploys straight from GitHub, with HTTPS, environment variables and a health check. |
 | Scheduled jobs | **GitHub Actions** (hourly) | Render's free plan has no cron jobs or background workers. One authenticated endpoint called hourly keeps reconciliation and reminders running at no cost. |
-| Email | **Brevo** (SMTP) | A free tier with a verified sender, and standard SMTP, so changing provider means changing settings, not code. |
+| Email | **Brevo** (transactional email API) | Emails use Brevo's HTTPS API, so Render's free service does not need SMTP access. |
 | Error tracking | **Sentry** (free tier) | Error alerts with stack traces, set to collect no personal data. |
 | Profile photos | **Cloudinary** (free tier) | Render's free disk is wiped on every deploy, so uploads cannot be kept on the server. Cloudinary stores each photo already cropped to a square around the face and serves it resized. PaySplit checks the file is a real image before sending it, and gives each photo a random id. |
 | PDFs | **ReportLab** | Pure Python, so it needs no system libraries on Render. Receipts and statements are built on the server from the same data as the web pages. |
@@ -233,6 +235,7 @@ The app serves the document as-is at `/api/openapi.yaml`, for tools such as Post
 
 ## Sandbox limits and trade-offs
 
+- **Email on Render's free plan:** Render blocks outbound SMTP traffic on ports 25, 465 and 587. PaySplit sends email through Brevo's HTTPS API on port 443 instead. Set `EMAIL_BACKEND=config.email_backend.BrevoEmailBackend`, `BREVO_API_KEY` and a Brevo-verified `DEFAULT_FROM_EMAIL` in Render's Environment tab. Locally, leave `EMAIL_BACKEND` empty to print emails in the terminal. See [Render's SMTP guidance](https://render.com/articles/can-i-send-email-over-smtp-from-render).
 - **No test way to pay into a salary account.** HePaid's sandbox cannot simulate an employer paying a virtual account. Staff therefore have a **Pay salary** tool. It records a clearly labelled sandbox salary, only works with test keys, and is refused with live keys. Sandbox payments are shown separately in the staff totals, so they are never mistaken for real salaries.
 - **Webhooks are built but not registered.** The HePaid webhook endpoint (`/payments/webhooks/hepaid/`) verifies signatures and is idempotent. However, webhook URLs can only be registered in HePaid's console by the account owner. PaySplit therefore does not depend on webhooks: it reconciles by asking HePaid directly, every hour, and whenever the user clicks **Check for new payments** (salary account page) or **Check payouts** (split run page).
 - **One virtual account per email in the sandbox.** Each test customer needs a different email address.
