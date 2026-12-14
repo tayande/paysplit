@@ -4,8 +4,9 @@ PaySplit splits a salary automatically. Each user gets a dedicated salary accoun
 
 Built as a full-stack Django app for the Talent Nation Full Stack assessment.
 
-- **Live site:** https://paysplit-fv4p.onrender.com (Render free plan: the first visit after a quiet spell takes about a minute while the server wakes up)
+- **Live site:** https://paysplit-fv4p.onrender.com 
 - **Staff area:** https://paysplit-fv4p.onrender.com/staff/login/
+- **Demo video:** [Watch the 3–5 minute walkthrough](https://docs.google.com/videos/d/1eztxARB7I2lbEIH0aAvnZXBp8tsUA3lZPiObZ5DhkVM/play?usp=sharing)
 - **API documentation (OpenAPI):** https://paysplit-fv4p.onrender.com/api/docs/
 - Everything runs in **sandbox / test mode**: no real money moves.
 
