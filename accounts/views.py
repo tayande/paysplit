@@ -42,7 +42,8 @@ def signup_view(request):
     if request.method == "POST" and form.is_valid():
         user = form.save()
         request.session[PENDING_KEY] = user.pk
-        services.send_verification_code(user)
+        if not services.send_verification_code(user):
+            messages.error(request, "We couldn't send your code just now. Please use Resend code below to try again.")
         return redirect("accounts:verify_email")
     return render(request, "accounts/signup.html", {"form": form})
 
@@ -77,8 +78,10 @@ def resend_code_view(request):
         return redirect("accounts:login")
     allowed, wait = services.can_send_code(user)
     if allowed:
-        services.send_verification_code(user)
-        messages.success(request, "We sent you a new code.")
+        if services.send_verification_code(user):
+            messages.success(request, "We sent you a new code.")
+        else:
+            messages.error(request, "We couldn't send your code just now. Please try again shortly.")
     else:
         messages.error(request, f"Please wait {_wait_text(wait)} before requesting another code.")
     return redirect("accounts:verify_email")
@@ -107,9 +110,10 @@ def login_view(request):
                 if not user.is_email_verified:
                     request.session[PENDING_KEY] = user.pk
                     allowed, _ = services.can_send_code(user)
-                    if allowed:
-                        services.send_verification_code(user)
-                    messages.info(request, "Please verify your email to continue.")
+                    if allowed and not services.send_verification_code(user):
+                        messages.error(request, "We couldn't send your code just now. Please use Resend code below to try again.")
+                    else:
+                        messages.info(request, "Please verify your email to continue.")
                     return redirect("accounts:verify_email")
                 login(request, user)
                 record(AuditLog.LOGIN, request=request)

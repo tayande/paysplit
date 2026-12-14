@@ -144,15 +144,9 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = 60 * 60 * 24  # one day; raise once the domain is final
     SECURE_CONTENT_TYPE_NOSNIFF = True
 
-# Email: printed to the console locally. In production, Brevo's SMTP relay: set EMAIL_BACKEND to
-# django.core.mail.backends.smtp.EmailBackend and the Brevo SMTP login below (from Brevo > SMTP & API).
-EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
-EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp-relay.brevo.com")
-EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
-EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
-EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
-EMAIL_USE_TLS = True
-EMAIL_TIMEOUT = 15
+# Email: printed to the console locally. On Render, use Brevo's HTTPS API backend and API key.
+EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND") or "django.core.mail.backends.console.EmailBackend"
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "PaySplit <no-reply@paysplit.local>")
 # The web address emails link to, e.g. https://paysplit.onrender.com
 SITE_URL = os.environ.get("SITE_URL", "http://127.0.0.1:8000")

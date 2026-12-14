@@ -1,4 +1,5 @@
 """Business logic for email verification and login protection, kept out of the views so it can be tested directly."""
+import logging
 import secrets
 from datetime import timedelta
 
@@ -14,6 +15,7 @@ RESEND_COOLDOWN_SECONDS = 60
 MAX_CODES_PER_HOUR = 5
 LOGIN_MAX_FAILURES = 5
 LOGIN_LOCK_SECONDS = 15 * 60
+logger = logging.getLogger(__name__)
 
 
 # ---------- Email verification ----------
@@ -42,7 +44,7 @@ def can_send_code(user):
 
 
 def send_verification_code(user):
-    """Retire any earlier codes, store the hash of a new one and email the plain code."""
+    """Retire earlier codes, save a new one, and return whether its email was sent."""
     code = _generate_code()
     now = timezone.now()
     with transaction.atomic():
@@ -52,17 +54,25 @@ def send_verification_code(user):
             code_hash=make_password(code),
             expires_at=now + EmailVerificationCode.LIFETIME,
         )
-    send_mail(
-        subject="Your PaySplit verification code",
-        message=(
-            f"Hi {user.first_name},\n\n"
-            f"Your PaySplit verification code is {code}.\n"
-            "It expires in 15 minutes and can be used once.\n\n"
-            "If you did not create a PaySplit account, you can ignore this email."
-        ),
-        from_email=None,
-        recipient_list=[user.email],
-    )
+    try:
+        sent = send_mail(
+            subject="Your PaySplit verification code",
+            message=(
+                f"Hi {user.first_name},\n\n"
+                f"Your PaySplit verification code is {code}.\n"
+                "It expires in 15 minutes and can be used once.\n\n"
+                "If you did not create a PaySplit account, you can ignore this email."
+            ),
+            from_email=None,
+            recipient_list=[user.email],
+        )
+    except Exception:
+        logger.exception("Verification code email delivery failed")
+        return False
+    if not sent:
+        logger.warning("Verification code email was not accepted for delivery")
+        return False
+    return True
 
 
 def verify_code(user, code):
