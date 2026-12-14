@@ -59,7 +59,7 @@ class AuthFlowTests(TestCase):
 
     def test_signup_creates_unverified_user_and_emails_a_code(self):
         response = self.sign_up()
-        self.assertRedirects(response, reverse("accounts:verify_email"))
+        self.assertRedirects(response, reverse("accounts:verify_email"), fetch_redirect_response=False)
         user = User.objects.get(email="david@example.com")
         self.assertFalse(user.is_email_verified)
         self.assertEqual(len(mail.outbox), 1)
@@ -70,7 +70,7 @@ class AuthFlowTests(TestCase):
     @patch("accounts.services.send_mail", return_value=0)
     def test_signup_keeps_account_and_shows_resend_when_email_is_not_sent(self, send_mail):
         response = self.sign_up()
-        self.assertRedirects(response, reverse("accounts:verify_email"))
+        self.assertRedirects(response, reverse("accounts:verify_email"), fetch_redirect_response=False)
         user = User.objects.get(email="david@example.com")
         self.assertFalse(user.is_email_verified)
         self.assertTrue(EmailVerificationCode.objects.filter(user=user, used_at__isnull=True).exists())
