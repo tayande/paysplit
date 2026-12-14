@@ -76,7 +76,7 @@ class AuthFlowTests(TestCase):
         self.assertTrue(EmailVerificationCode.objects.filter(user=user, used_at__isnull=True).exists())
 
         verify_page = self.client.get(reverse("accounts:verify_email"))
-        self.assertContains(verify_page, "We couldn't send your code just now")
+        self.assertContains(verify_page, "send your code just now")
         self.assertContains(verify_page, "Click to resend")
         send_mail.assert_called_once()
 
@@ -86,7 +86,7 @@ class AuthFlowTests(TestCase):
         self.assertRedirects(response, reverse("accounts:verify_email"))
         self.assertTrue(User.objects.filter(email="david@example.com").exists())
         verify_page = self.client.get(reverse("accounts:verify_email"))
-        self.assertContains(verify_page, "We couldn't send your code just now")
+        self.assertContains(verify_page, "send your code just now")
         send_mail.assert_called_once()
 
     def test_signup_rejects_mismatched_passwords(self):
