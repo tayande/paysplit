@@ -83,7 +83,7 @@ class AuthFlowTests(TestCase):
     @patch("accounts.services.send_mail", side_effect=OSError("mail provider unavailable"))
     def test_signup_email_exception_does_not_return_server_error(self, send_mail):
         response = self.sign_up()
-        self.assertRedirects(response, reverse("accounts:verify_email"))
+        self.assertRedirects(response, reverse("accounts:verify_email"), fetch_redirect_response=False)
         self.assertTrue(User.objects.filter(email="david@example.com").exists())
         verify_page = self.client.get(reverse("accounts:verify_email"))
         self.assertContains(verify_page, "send your code just now")
